@@ -1,0 +1,81 @@
+# Planfile — pricing plan as code, PSP-agnostic.
+# Compiles to planfile.ir.json (validated against ../schema/ir.schema.json).
+
+feature "seats"    { type = "seat" }
+feature "apiCalls" { type = "meter", aggregation = "sum", unit = "call" }
+feature "sso"      { type = "boolean" }
+
+plan "free" {
+  name       = "Free"
+  managed_by = "self"
+  entitlements = {
+    seats    = 1
+    apiCalls = 1000
+    sso      = false
+  }
+  price "US" { amount = 0, currency = "usd" }
+  billing {
+    phases = [
+      { kind = "recurring", every = { count = 1, unit = "month" }, timing = "advance", amount = 0 },
+    ]
+  }
+}
+
+plan "pro" {
+  name       = "Professional"
+  managed_by = "self" # our engine runs the recurring charge -> skips Stripe Billing's %
+  trial      = "14d"
+  entitlements = {
+    sso   = true
+    seats = { included = 5, overage = 800 }
+    apiCalls = {
+      included = 100000
+      overage  = { tiers = [
+        { up_to = 500000, amount = 1 },
+        { up_to = "inf",  amount = 0.5 },
+      ] }
+    }
+  }
+  price "US" { amount = 2000, currency = "usd" }
+  price "DE" { amount = 1900, currency = "eur", tax_inclusive = true }
+  price "BR" { amount = 9900, currency = "brl" }
+  billing {
+    phases = [
+      { kind = "trial",     duration = "14d" },
+      { kind = "recurring", every = { count = 1, unit = "month" }, timing = "advance", amount = 2000 },
+    ]
+  }
+}
+
+plan "enterprise" {
+  name       = "Enterprise"
+  managed_by = "self"
+  entitlements = {
+    sso   = true
+    seats = { included = 100, overage = 500 }
+    apiCalls = {
+      included = 100000
+      overage  = { tiers = [
+        { up_to = 500000, amount = 1 },
+        { up_to = "inf",  amount = 0.5 },
+      ] }
+    }
+  }
+  price "US" { amount = 50000, currency = "usd" }
+  price "DE" { amount = 47000, currency = "eur", tax_inclusive = true }
+  billing {
+    phases = [
+      { kind = "recurring", every = { count = 1, unit = "month" }, timing = "advance", amount = 50000 },
+    ]
+  }
+}
+
+# One catalog, fanned out by region to different PSPs.
+routing {
+  US = "stripe"
+  DE = "stripe"
+  BR = "paypal"
+}
+
+provider "stripe" { mode = "test" }
+provider "paypal" { mode = "test" }

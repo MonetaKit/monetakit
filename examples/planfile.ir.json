@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "features": {
+    "seats":    { "key": "feature:seats",    "hash": "sha256:a1", "type": "seat" },
+    "apiCalls": { "key": "feature:apiCalls", "hash": "sha256:a2", "type": "meter", "aggregation": "sum", "unit": "call" },
+    "sso":      { "key": "feature:sso",      "hash": "sha256:a3", "type": "boolean" }
+  },
+  "plans": {
+    "free": {
+      "key": "plan:free",
+      "hash": "sha256:b1",
+      "displayName": "Free",
+      "status": "active",
+      "managedBy": "self",
+      "entitlements": { "seats": 1, "apiCalls": 1000, "sso": false },
+      "billing": {
+        "usageType": "licensed",
+        "anchor": "signup",
+        "proration": "create_prorations",
+        "phases": [
+          { "kind": "recurring", "every": { "count": 1, "unit": "month" }, "amount": 0, "timing": "advance", "cycles": "infinite" }
+        ]
+      },
+      "prices": {
+        "US": { "key": "plan:free:price:US", "currency": "usd", "taxInclusive": false,
+          "versions": [ { "v": 1, "amount": 0, "hash": "sha256:c1", "status": "current", "providerIds": { "stripe": { "status": "created", "id": "price_FREE_US" } } } ] }
+      }
+    },
+    "pro": {
+      "key": "plan:pro",
+      "hash": "sha256:b2",
+      "displayName": "Professional",
+      "status": "active",
+      "managedBy": "self",
+      "entitlements": {
+        "sso": true,
+        "seats": { "included": 5, "overage": 800 },
+        "apiCalls": { "included": 100000, "overage": { "tiers": [ { "upTo": 500000, "amount": 1 }, { "upTo": "inf", "amount": 0.5 } ] } }
+      },
+      "billing": {
+        "usageType": "licensed",
+        "anchor": "signup",
+        "proration": "create_prorations",
+        "phases": [
+          { "kind": "trial", "duration": { "count": 14, "unit": "day" }, "amount": 0 },
+          { "kind": "recurring", "every": { "count": 1, "unit": "month" }, "amount": 2000, "timing": "advance", "cycles": "infinite" }
+        ]
+      },
+      "prices": {
+        "US": { "key": "plan:pro:price:US", "currency": "usd", "taxInclusive": false,
+          "versions": [ { "v": 1, "amount": 2000, "hash": "sha256:c3", "status": "current", "providerIds": { "stripe": { "status": "created", "id": "price_PRO_US" } } } ] },
+        "DE": { "key": "plan:pro:price:DE", "currency": "eur", "taxInclusive": true,
+          "versions": [ { "v": 1, "amount": 1900, "hash": "sha256:c4", "status": "current", "providerIds": { "stripe": { "status": "created", "id": "price_PRO_DE" } } } ] },
+        "BR": { "key": "plan:pro:price:BR", "currency": "brl", "taxInclusive": false,
+          "versions": [ { "v": 1, "amount": 9900, "hash": "sha256:c5", "status": "current", "providerIds": { "paypal": { "status": "created", "id": "P-PRO-BR" } } } ] }
+      }
+    },
+    "enterprise": {
+      "key": "plan:enterprise",
+      "hash": "sha256:b3",
+      "displayName": "Enterprise",
+      "status": "active",
+      "managedBy": "self",
+      "entitlements": {
+        "sso": true,
+        "seats": { "included": 100, "overage": 500 },
+        "apiCalls": { "included": 100000, "overage": { "tiers": [ { "upTo": 500000, "amount": 1 }, { "upTo": "inf", "amount": 0.5 } ] } }
+      },
+      "billing": {
+        "usageType": "licensed",
+        "anchor": "signup",
+        "proration": "create_prorations",
+        "phases": [
+          { "kind": "recurring", "every": { "count": 1, "unit": "month" }, "amount": 50000, "timing": "advance", "cycles": "infinite" }
+        ]
+      },
+      "prices": {
+        "US": { "key": "plan:enterprise:price:US", "currency": "usd", "taxInclusive": false,
+          "versions": [ { "v": 1, "amount": 50000, "hash": "sha256:c6", "status": "current", "providerIds": { "stripe": { "status": "created", "id": "price_ENT_US" } } } ] },
+        "DE": { "key": "plan:enterprise:price:DE", "currency": "eur", "taxInclusive": true,
+          "versions": [ { "v": 1, "amount": 47000, "hash": "sha256:c7", "status": "current", "providerIds": { "stripe": { "status": "created", "id": "price_ENT_DE" } } } ] }
+      }
+    }
+  },
+  "routing": { "US": "stripe", "DE": "stripe", "BR": "paypal" },
+  "providers": {
+    "stripe": { "mode": "test" },
+    "paypal": { "mode": "test" }
+  }
+}
