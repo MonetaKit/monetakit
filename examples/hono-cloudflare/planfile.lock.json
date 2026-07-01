@@ -39,8 +39,8 @@
               "status": "current",
               "providerIds": {
                 "stripe": {
-                  "status": "created",
-                  "id": "price_1ToSwhDDjyb9rlv8p4Ji8Y2z"
+                  "status": "pending",
+                  "id": null
                 }
               }
             }
@@ -77,8 +77,8 @@
               "status": "current",
               "providerIds": {
                 "stripe": {
-                  "status": "created",
-                  "id": "price_1ToSwhDDjyb9rlv8PSgZyhIW"
+                  "status": "pending",
+                  "id": null
                 }
               }
             }
@@ -99,8 +99,8 @@
               "status": "current",
               "providerIds": {
                 "stripe": {
-                  "status": "created",
-                  "id": "price_1ToSwhDDjyb9rlv8b50onzpN"
+                  "status": "pending",
+                  "id": null
                 }
               }
             }

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
 	"strconv"
 
 	"github.com/tmccombs/hcl2json/convert"
@@ -76,6 +77,9 @@ func transform(root map[string]any) (IR, error) {
 
 	for name, v := range asMap(root["feature"]) {
 		b := firstBody(v)
+		if err := checkKeys("feature", name, b, "type", "aggregation", "unit"); err != nil {
+			return ir, err
+		}
 		f := Feature{
 			Key:         "feature:" + name,
 			Type:        toString(b["type"]),
@@ -88,11 +92,17 @@ func transform(root map[string]any) (IR, error) {
 
 	for name, v := range asMap(root["provider"]) {
 		b := firstBody(v)
+		if err := checkKeys("provider", name, b, "mode", "account"); err != nil {
+			return ir, err
+		}
 		ir.Providers[name] = Provider{Mode: toString(b["mode"]), Account: toString(b["account"])}
 	}
 
 	for productKey, v := range asMap(root["product"]) {
 		b := firstBody(v)
+		if err := checkKeys("product", productKey, b, "name", "managed_by", "entitlements", "price"); err != nil {
+			return ir, err
+		}
 		ent, _ := fixKeys(b["entitlements"]).(map[string]any)
 		if ent == nil {
 			ent = map[string]any{}
@@ -108,6 +118,14 @@ func transform(root map[string]any) (IR, error) {
 
 		for label, pv := range asMap(b["price"]) {
 			pb := firstBody(pv)
+			if err := checkKeys("price", label, pb, "amount", "currency", "tax_inclusive", "recurring", "amount_decimal", "tiers", "tiers_mode"); err != nil {
+				return ir, err
+			}
+			for _, e := range sliceOf(pb["tiers"]) {
+				if err := checkKeys("tier", label, asMap(e), "up_to", "amount_decimal", "flat_amount"); err != nil {
+					return ir, err
+				}
+			}
 			amount := toInt(pb["amount"])
 			lp := LogicalPrice{
 				Key:          fmt.Sprintf("product:%s:price:%s", productKey, label),
@@ -115,6 +133,9 @@ func transform(root map[string]any) (IR, error) {
 				TaxInclusive: toBool(pb["tax_inclusive"]),
 			}
 			if rec, ok := pb["recurring"].(map[string]any); ok {
+				if err := checkKeys("recurring", label, rec, "interval", "count", "usage_type", "meter"); err != nil {
+					return ir, err
+				}
 				lp.Recurring = &Recurring{
 					Interval:  Interval(toString(rec["interval"])),
 					Count:     toInt(rec["count"]),
@@ -273,6 +294,28 @@ func bindingFor(currency string, routing map[string]string) map[string]ProviderB
 // --- helpers over hcl2json's generic representation ---
 
 func asMap(v any) map[string]any { m, _ := v.(map[string]any); return m }
+func sliceOf(v any) []any        { s, _ := v.([]any); return s }
+
+// checkKeys rejects unknown attributes in a block so mistakes fail loudly
+// instead of being silently dropped (e.g. an invented `metered = {...}` on a
+// price would otherwise compile to a wrong, un-metered price).
+func checkKeys(kind, name string, body map[string]any, allowed ...string) error {
+	ok := map[string]bool{}
+	for _, a := range allowed {
+		ok[a] = true
+	}
+	var bad []string
+	for k := range body {
+		if !ok[k] {
+			bad = append(bad, k)
+		}
+	}
+	if len(bad) > 0 {
+		sort.Strings(bad)
+		return fmt.Errorf("%s %q: unknown attribute(s) %v — allowed: %v", kind, name, bad, allowed)
+	}
+	return nil
+}
 
 func firstBody(v any) map[string]any {
 	switch t := v.(type) {

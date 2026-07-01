@@ -22,6 +22,42 @@ func TestCompile_badHCL(t *testing.T) {
 	}
 }
 
+// TestCompile_strictKeys: unknown attributes fail loudly instead of being
+// silently dropped (which used to compile a wrong, un-metered price).
+func TestCompile_strictKeys(t *testing.T) {
+	cases := map[string]string{
+		"unknown price attr": `
+product "api" {
+  price "usage" {
+    amount    = 0
+    currency  = "usd"
+    recurring = { interval = "month" }
+    metered   = { meter = "requests" }
+  }
+}
+routing { usd = "stripe" }
+provider "stripe" { mode = "test" }`,
+		"unknown tier key": `
+product "api" {
+  price "usage" {
+    currency   = "usd"
+    recurring  = { interval = "month", usage_type = "metered", meter = "m" }
+    tiers_mode = "graduated"
+    tiers      = [{ up_to = 1000, price = 0 }]
+  }
+}
+routing { usd = "stripe" }
+provider "stripe" { mode = "test" }`,
+	}
+	for name, src := range cases {
+		t.Run(name, func(t *testing.T) {
+			if _, err := Compile([]string{writeTemp(t, src)}); err == nil {
+				t.Error("expected an unknown-attribute error")
+			}
+		})
+	}
+}
+
 func TestValidateIR_invalid(t *testing.T) {
 	// A meter feature without aggregation/unit violates the schema.
 	ir := IR{
