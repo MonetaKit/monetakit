@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://planfile.dev/schema/plan.schema.json",
+  "title": "MonetaKit plan output",
+  "description": "Machine-readable output of `moneta plan --json`: the changes to reconcile one provider from its live state to the Planfile. Versioned via formatVersion with an additive-only compatibility promise, like Terraform's plan JSON (resource_changes).",
+  "type": "object",
+  "required": ["formatVersion", "provider", "summary", "changes"],
+  "additionalProperties": false,
+  "properties": {
+    "formatVersion": { "const": "1.0" },
+    "provider": { "type": "string" },
+    "summary": {
+      "type": "object",
+      "required": ["create", "newVersion", "update", "archive", "noop"],
+      "additionalProperties": false,
+      "properties": {
+        "create": { "type": "integer", "minimum": 0 },
+        "newVersion": { "type": "integer", "minimum": 0 },
+        "update": { "type": "integer", "minimum": 0 },
+        "archive": { "type": "integer", "minimum": 0 },
+        "noop": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "changes": { "type": "array", "items": { "$ref": "#/$defs/Change" } }
+  },
+  "$defs": {
+    "Change": {
+      "type": "object",
+      "required": ["key", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "logical key: product:pro | product:pro:price:monthly | feature:apiCalls"
+        },
+        "type": { "enum": ["create", "update", "new_version", "archive", "noop"] },
+        "detail": { "type": "string" },
+        "amountHuman": {
+          "type": "string",
+          "description": "decoded amount for a price, e.g. '25.00 USD' — surfaces unit mistakes at review"
+        },
+        "before": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "prior values, when known (like Terraform change.before)"
+        },
+        "after": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "desired values (like Terraform change.after)"
+        },
+        "requiresMigration": { "type": "boolean" },
+        "affectedSubscriptions": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "active subscriptions on the object — a major-impact indicator, like Terraform's forces-replacement"
+        }
+      }
+    }
+  }
+}

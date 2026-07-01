@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://planfile.dev/schema/drift.schema.json",
+  "title": "MonetaKit drift ledger entry",
+  "description": "One out-of-band change to a managed catalog object, detected in real time from a PSP webhook (product/price updated/deleted) vs the lock. Append-only timeline; mirrors Terraform's resource_drift + change representation (before/after + action_reason). Versioned via formatVersion.",
+  "type": "object",
+  "required": ["formatVersion", "index", "detectedAt", "provider", "kind", "key"],
+  "additionalProperties": false,
+  "properties": {
+    "formatVersion": { "const": "1.0" },
+    "index": { "type": "integer", "minimum": 1, "description": "monotonic ledger position" },
+    "detectedAt": { "type": "string", "format": "date-time" },
+    "provider": { "type": "string" },
+    "kind": {
+      "enum": ["display", "structural"],
+      "description": "display = cosmetic (e.g. a dashboard rename), tolerable; structural = archive/delete out of band, major impact"
+    },
+    "key": { "type": "string", "description": "logical pac.key of the managed object" },
+    "object": { "type": "string", "description": "PSP object id" },
+    "field": { "type": "string", "description": "name | active | deleted | existence" },
+    "before": { "type": "string", "description": "expected value (from the lock)" },
+    "after": { "type": "string", "description": "actual value (in the PSP)" },
+    "reason": { "type": "string", "description": "why it is drift, like Terraform's action_reason" },
+    "impact": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "affectedSubscriptions": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}
