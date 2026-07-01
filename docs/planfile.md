@@ -1,0 +1,78 @@
+# Planfile reference
+
+Pricing as code. HCL syntax. Blocks use `key = value` (no commas); object/array
+literals use commas. Unknown attributes are rejected — a typo fails loudly, it is
+never silently dropped. A complete annotated example: [`examples/reference/Planfile`](../examples/reference/Planfile).
+
+## Blocks
+
+```hcl
+feature "<name>" { type = "boolean" | "seat" | "meter"
+                   aggregation = "sum" | "max" | "last"   # meter only
+                   unit = "<unit>" }                       # meter only
+
+product "<slug>" {
+  name       = "<display name>"
+  managed_by = "self" | "provider"          # self = our engine bills; provider = the PSP bills
+  entitlements = { <feature> = <value> ... } # see Entitlements
+  price "<label>" { ... }                     # one or more; see Prices
+}
+
+routing { <currency> = "<provider>" ... }     # e.g. usd = "stripe"
+provider "<name>" { mode = "test" | "live" }
+```
+
+## Entitlements (`<feature> = <value>`)
+
+| Feature type | Value |
+| --- | --- |
+| boolean | `true` / `false` |
+| seat | `5` (included) or `{ included = 5, overage = 800 }` (800 = per extra seat, minor units) |
+| meter | `1000` (included) or `{ included = 100000, overage = { tiers = [...] } }` |
+
+Overage tiers: `{ up_to = <int> \| "inf", amount = <number> }` — `amount` is in the
+currency's minor unit and may be fractional (`0.5`). A meter's included+overage
+auto-generates a metered overage price at apply time.
+
+## Prices
+
+`amount` is always the currency's smallest unit (cents). A price is:
+
+```hcl
+# subscription (recurring)
+price "monthly" { amount = 2000, currency = "usd", recurring = { interval = "month" } }
+
+# one-time  — NO recurring block
+price "once" { amount = 49900, currency = "usd" }
+
+# metered per-unit, fractional rate  — use amount_decimal (string), not amount
+price "per_call" {
+  currency       = "usd"
+  amount_decimal = "0.1"                                  # 0.1 cent per unit
+  recurring      = { interval = "month", usage_type = "metered", meter = "<feature>" }
+}
+
+# metered graduated/volume tiers
+price "tiered" {
+  currency   = "usd"
+  recurring  = { interval = "month", usage_type = "metered", meter = "<feature>" }
+  tiers_mode = "graduated"                                # graduated | volume
+  tiers = [
+    { up_to = 1000,  amount_decimal = "0" },              # up_to: an integer...
+    { up_to = "inf", amount_decimal = "0.2" },            # ...or the string "inf" (last tier)
+  ]
+}
+```
+
+`recurring`: `interval` = `day|week|month|year`; `count` optional (biweekly =
+`{ interval = "week", count = 2 }`); `usage_type = "metered"` + `meter` for usage
+pricing. Optional price attrs: `tax_inclusive = true`; tier attr `flat_amount`.
+
+## Gotchas
+
+- Fractional rates → `amount_decimal` (a **string**), never a fractional `amount`.
+- The last tier's `up_to` is the string `"inf"`.
+- One-time = **omit** `recurring` (there is no `type = "one_time"`).
+- Metered needs both `usage_type = "metered"` and `meter = "<feature>"`, and the
+  feature must be `type = "meter"`.
+- Interval × count ≤ 1 year on Stripe (e.g. `year` count must be 1).

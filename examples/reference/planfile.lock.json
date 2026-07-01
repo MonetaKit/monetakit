@@ -1,0 +1,248 @@
+{
+  "version": 1,
+  "features": {
+    "apiCalls": {
+      "key": "feature:apiCalls",
+      "hash": "sha256:5b700e0acbb60ee9ec2f8962116cd744a22f2d7cc08c3da5251c9d32fd021325",
+      "type": "meter",
+      "aggregation": "sum",
+      "unit": "call"
+    },
+    "seats": {
+      "key": "feature:seats",
+      "hash": "sha256:ee723070349ffece567e2bfe61f5a563d15024a928054cdf57c992e0b4d8d75f",
+      "type": "seat"
+    },
+    "sso": {
+      "key": "feature:sso",
+      "hash": "sha256:1dd16a7ea12f3ebe8c83fd56edf978d7e05bed0f09eebb91dc84137f2b3c02f6",
+      "type": "boolean"
+    }
+  },
+  "products": {
+    "api": {
+      "key": "product:api",
+      "hash": "sha256:80180edc04f6923d1fa771087563fde73c712de13be525af8a34f5aa2bc95c32",
+      "displayName": "Metered API",
+      "status": "active",
+      "managedBy": "self",
+      "entitlements": {},
+      "prices": {
+        "per_call": {
+          "key": "product:api:price:per_call",
+          "currency": "usd",
+          "taxInclusive": false,
+          "recurring": {
+            "interval": "month",
+            "usageType": "metered",
+            "meter": "apiCalls"
+          },
+          "versions": [
+            {
+              "v": 1,
+              "amount": 0,
+              "amountDecimal": "0.1",
+              "hash": "sha256:89d7d072c9556323ffd24b7d42f1423624c8e29b042f019d0f8b545d61814af6",
+              "status": "current",
+              "providerIds": {
+                "stripe": {
+                  "status": "pending",
+                  "id": null
+                }
+              }
+            }
+          ]
+        },
+        "tiered": {
+          "key": "product:api:price:tiered",
+          "currency": "usd",
+          "taxInclusive": false,
+          "recurring": {
+            "interval": "month",
+            "usageType": "metered",
+            "meter": "apiCalls"
+          },
+          "versions": [
+            {
+              "v": 1,
+              "amount": 0,
+              "tiers": [
+                {
+                  "upTo": 1000,
+                  "amountDecimal": "0"
+                },
+                {
+                  "upTo": "inf",
+                  "amountDecimal": "0.2"
+                }
+              ],
+              "tiersMode": "graduated",
+              "hash": "sha256:4d341ff9bc58adbc408d61da4c4d6ab2ac8c69b48389d7210bc1fa4a1d921478",
+              "status": "current",
+              "providerIds": {
+                "stripe": {
+                  "status": "pending",
+                  "id": null
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "lifetime": {
+      "key": "product:lifetime",
+      "hash": "sha256:d09645a88dd2cac296cb2379e3a0ffe2a41cdc15677311a7640f8f17b1a7fd75",
+      "displayName": "Lifetime",
+      "status": "active",
+      "managedBy": "self",
+      "entitlements": {
+        "sso": true
+      },
+      "prices": {
+        "once": {
+          "key": "product:lifetime:price:once",
+          "currency": "usd",
+          "taxInclusive": false,
+          "versions": [
+            {
+              "v": 1,
+              "amount": 49900,
+              "hash": "sha256:96e8e41d5aa177de003f43e6bdefb94924156b1fc1a55174c4f522fd5dda469c",
+              "status": "current",
+              "providerIds": {
+                "stripe": {
+                  "status": "pending",
+                  "id": null
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "pro": {
+      "key": "product:pro",
+      "hash": "sha256:f2a8c60325cfb51fa7b07bee34f15370beb18401f9be17872a8a2007bc471b0d",
+      "displayName": "Pro",
+      "status": "active",
+      "managedBy": "self",
+      "entitlements": {
+        "apiCalls": {
+          "included": 100000,
+          "overage": {
+            "tiers": [
+              {
+                "amount": 1,
+                "upTo": 500000
+              },
+              {
+                "amount": 0.5,
+                "upTo": "inf"
+              }
+            ]
+          }
+        },
+        "seats": {
+          "included": 5,
+          "overage": 800
+        },
+        "sso": true
+      },
+      "prices": {
+        "annual": {
+          "key": "product:pro:price:annual",
+          "currency": "usd",
+          "taxInclusive": false,
+          "recurring": {
+            "interval": "year"
+          },
+          "versions": [
+            {
+              "v": 1,
+              "amount": 20000,
+              "hash": "sha256:b8c97d153291ac714dbf3de29e3c5d94a9734ea77037b99c40f67812201c1c0c",
+              "status": "current",
+              "providerIds": {
+                "stripe": {
+                  "status": "pending",
+                  "id": null
+                }
+              }
+            }
+          ]
+        },
+        "apiCalls-overage-usd": {
+          "key": "product:pro:price:apiCalls-overage-usd",
+          "currency": "usd",
+          "taxInclusive": false,
+          "recurring": {
+            "interval": "month",
+            "usageType": "metered",
+            "meter": "apiCalls"
+          },
+          "versions": [
+            {
+              "v": 1,
+              "amount": 0,
+              "tiers": [
+                {
+                  "upTo": 100000,
+                  "amountDecimal": "0"
+                },
+                {
+                  "upTo": 600000,
+                  "amountDecimal": "1"
+                },
+                {
+                  "upTo": "inf",
+                  "amountDecimal": "0.5"
+                }
+              ],
+              "tiersMode": "graduated",
+              "hash": "sha256:5f8cbd52a55a85a7ea018618f92eab867af21f91d2d5e35a4c795388ed4c70a0",
+              "status": "current",
+              "providerIds": {
+                "stripe": {
+                  "status": "pending",
+                  "id": null
+                }
+              }
+            }
+          ]
+        },
+        "monthly": {
+          "key": "product:pro:price:monthly",
+          "currency": "usd",
+          "taxInclusive": false,
+          "recurring": {
+            "interval": "month"
+          },
+          "versions": [
+            {
+              "v": 1,
+              "amount": 2000,
+              "hash": "sha256:6e70599d81e39f22debd7ae4414db3b327131f16b2c8f34ebdfee9ed19eb18ae",
+              "status": "current",
+              "providerIds": {
+                "stripe": {
+                  "status": "pending",
+                  "id": null
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "routing": {
+    "eur": "stripe",
+    "usd": "stripe"
+  },
+  "providers": {
+    "stripe": {
+      "mode": "test"
+    }
+  }
+}

@@ -50,6 +50,17 @@ func TestCompileExample(t *testing.T) {
 	}
 }
 
+// TestCompileReference keeps the annotated reference (docs' source of truth) valid.
+func TestCompileReference(t *testing.T) {
+	ir, err := Compile([]string{"../examples/reference/Planfile"})
+	if err != nil {
+		t.Fatalf("reference Planfile does not compile: %v", err)
+	}
+	if err := ValidateIR(ir); err != nil {
+		t.Fatalf("reference Planfile is not schema-valid: %v", err)
+	}
+}
+
 // TestCompileDeterministic guards the "content hashes must be stable" invariant.
 func TestCompileDeterministic(t *testing.T) {
 	a, err := Compile([]string{examplePlanfile})

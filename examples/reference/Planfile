@@ -1,0 +1,98 @@
+# Planfile reference — every construct, annotated. Compiles under `moneta compile`.
+# Unknown attributes are rejected (fail loud), so this doubles as the spec.
+
+# ---- Features: the things a plan grants / meters ----
+feature "sso" {
+  type = "boolean" # boolean | seat | meter
+}
+
+feature "seats" {
+  type = "seat"
+}
+
+feature "apiCalls" {
+  type        = "meter" # meter features are billable via usage
+  aggregation = "sum"   # sum | max | last
+  unit        = "call"
+}
+
+# ---- A subscription product with all entitlement kinds ----
+product "pro" {
+  name       = "Pro"
+  managed_by = "self" # self = our engine bills; provider = the PSP bills
+
+  entitlements = {
+    sso   = true                            # boolean feature -> granted
+    seats = { included = 5, overage = 800 } # seat: 5 included, then 800 (minor units) each
+
+    # meter with an included quota + graduated overage tiers.
+    # These tiers auto-generate a metered overage price at apply time.
+    apiCalls = {
+      included = 100000
+      overage = { tiers = [
+        { up_to = 500000, amount = 1 },   # next 500k overage @ 1 (minor unit)
+        { up_to = "inf", amount = 0.5 },  # beyond @ 0.5 (fractional allowed)
+      ] }
+    }
+  }
+
+  # Subscription price. `amount` is in the currency's smallest unit (cents).
+  price "monthly" {
+    amount    = 2000
+    currency  = "usd"
+    recurring = { interval = "month" } # interval: day|week|month|year; count optional (biweekly = week + count 2)
+  }
+
+  price "annual" {
+    amount    = 20000
+    currency  = "usd"
+    recurring = { interval = "year" }
+  }
+}
+
+# ---- One-time product: a price with NO `recurring` block ----
+product "lifetime" {
+  name       = "Lifetime"
+  managed_by = "self"
+  entitlements = { sso = true }
+
+  price "once" {
+    amount   = 49900
+    currency = "usd"
+  }
+}
+
+# ---- Usage-based product: metered prices ----
+product "api" {
+  name         = "Metered API"
+  managed_by   = "self"
+  entitlements = {}
+
+  # Metered per-unit with a fractional rate: use `amount_decimal` (a string), not `amount`.
+  price "per_call" {
+    currency       = "usd"
+    amount_decimal = "0.1" # 0.1 cent = $0.001 per call
+    recurring      = { interval = "month", usage_type = "metered", meter = "apiCalls" }
+  }
+
+  # Metered graduated tiers: first 1000 free, then per-unit above.
+  price "tiered" {
+    currency   = "usd"
+    recurring  = { interval = "month", usage_type = "metered", meter = "apiCalls" }
+    tiers_mode = "graduated" # graduated | volume
+    tiers = [
+      { up_to = 1000, amount_decimal = "0" },   # up_to: an integer, or the string "inf" for the last tier
+      { up_to = "inf", amount_decimal = "0.2" }, # amount_decimal for fractional minor units
+    ]
+  }
+}
+
+# ---- Routing: currency -> PSP (one catalog, many providers) ----
+routing {
+  usd = "stripe"
+  eur = "stripe"
+}
+
+provider "stripe" {
+  mode = "test" # test | live
+}
