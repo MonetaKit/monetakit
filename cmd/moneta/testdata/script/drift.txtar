@@ -1,0 +1,19 @@
+# moneta drift shows the ledger timeline (human)
+exec moneta drift --ledger drift.jsonl
+stdout '1 display, 1 structural'
+stdout 'STRUCTURAL'
+stdout 'product renamed in Stripe'
+stdout 'major impact'
+
+# --json emits schema-conforming entries
+exec moneta drift --ledger drift.jsonl --json
+stdout '"formatVersion": "1.0"'
+stdout '"kind": "structural"'
+
+# missing ledger -> empty, no error
+exec moneta drift --ledger nope.jsonl
+stdout '0 entries'
+
+-- drift.jsonl --
+{"formatVersion":"1.0","index":1,"detectedAt":"2026-07-01T12:00:00Z","provider":"stripe","kind":"display","key":"product:pro","field":"name","before":"Pro","after":"Pro (renamed)","reason":"product renamed in Stripe"}
+{"formatVersion":"1.0","index":2,"detectedAt":"2026-07-01T12:05:00Z","provider":"stripe","kind":"structural","key":"product:pro:price:monthly","field":"active","before":"active","after":"archived","reason":"price archived out of band"}

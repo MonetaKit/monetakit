@@ -35,6 +35,8 @@ func main() {
 		cmdImport(os.Args[2:])
 	case "usage":
 		cmdUsage(os.Args[2:])
+	case "drift":
+		cmdDrift(os.Args[2:])
 	case "-h", "--help", "help":
 		usage()
 	default:
@@ -389,6 +391,52 @@ func cmdImport(args []string) {
 	fmt.Printf("imported from %s -> %s\n", from, out)
 }
 
+// cmdDrift: show the out-of-band catalog drift timeline (webhookd's --drift-ledger).
+//
+//	moneta drift [--ledger drift.jsonl] [--json]
+func cmdDrift(args []string) {
+	jsonOut := false
+	ledger := "drift.jsonl"
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--json":
+			jsonOut = true
+		case "--ledger":
+			if i+1 < len(args) {
+				ledger = args[i+1]
+				i++
+			}
+		}
+	}
+	entries, err := core.ReadDrift(ledger)
+	if err != nil {
+		die(err)
+	}
+	if jsonOut {
+		out, _ := json.MarshalIndent(entries, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+
+	display, structural := 0, 0
+	for _, e := range entries {
+		if e.Kind == "structural" {
+			structural++
+		} else {
+			display++
+		}
+	}
+	fmt.Printf("drift ledger (%s): %d entries — %d display, %d structural\n", ledger, len(entries), display, structural)
+	for _, e := range entries {
+		kind, warn := e.Kind, ""
+		if e.Kind == "structural" {
+			kind, warn = "STRUCTURAL", "  ⚠ major impact"
+		}
+		fmt.Printf("  #%d  %s  %-10s  %-28s  %s: %q → %q  — %s%s\n",
+			e.Index, e.DetectedAt, kind, e.Key, e.Field, e.Before, e.After, e.Reason, warn)
+	}
+}
+
 // cmdUsage: report a metered-usage event to a PSP.
 //
 //	moneta usage --customer cus_x --feature apiCalls --qty 5 [--id key] [--provider stripe]
@@ -477,5 +525,6 @@ usage:
   moneta plan      diff your Planfile against each PSP's live state (--json for machine-readable)
   moneta apply     apply changes (with existing-subscriber migration semantics)
   moneta import    import an existing PSP catalog into a Planfile
-  moneta usage     report a metered-usage event (--customer --feature --qty [--id])`)
+  moneta usage     report a metered-usage event (--customer --feature --qty [--id])
+  moneta drift     show the out-of-band catalog drift timeline (--ledger [--json])`)
 }
