@@ -71,9 +71,10 @@ export function normalizeStripeEvent(event: any): WebhookEvent {
       out.customer = strId(o.customer);
       out.subscriptionId = strId(o.subscription);
       break;
+    case "customer.subscription.created":
     case "customer.subscription.updated":
     case "customer.subscription.deleted":
-      out.type = event.type.endsWith("deleted") ? "canceled" : "updated";
+      out.type = event.type.endsWith("created") ? "subscribed" : event.type.endsWith("deleted") ? "canceled" : "updated";
       out.customer = strId(o.customer);
       out.subscriptionId = o.id;
       out.priceKey = o.items?.data?.[0]?.price?.metadata?.["pac.key"];

@@ -43,6 +43,17 @@ test("customer.subscription.updated -> updated + logical priceKey from pac.key",
   assert.equal(ev.priceKey, "product:pro:price:monthly");
 });
 
+test("customer.subscription.created -> subscribed", async () => {
+  const body = JSON.stringify({
+    type: "customer.subscription.created",
+    data: { object: { id: "sub_2", customer: "cus_2", items: { data: [{ price: { metadata: { "pac.key": "product:pro:price:monthly" } } }] } } },
+  });
+  const ev = await parseWebhook(body, await sign(body, secret), secret);
+  assert.equal(ev.type, "subscribed");
+  assert.equal(ev.customer, "cus_2");
+  assert.equal(ev.priceKey, "product:pro:price:monthly");
+});
+
 test("tampered signature is rejected", async () => {
   const body = JSON.stringify({ type: "checkout.session.completed", data: { object: {} } });
   const good = await sign(body, secret);

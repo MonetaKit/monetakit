@@ -710,14 +710,18 @@ func (a *Adapter) ParseWebhook(payload []byte, signature, secret string) (adapte
 			out.SubscriptionID = s.Subscription.ID
 		}
 
-	case "customer.subscription.updated", "customer.subscription.deleted":
+	case "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted":
 		var s stripesdk.Subscription
 		if err := json.Unmarshal(ev.Data.Raw, &s); err != nil {
 			return out, err
 		}
-		out.Type = "updated"
-		if ev.Type == "customer.subscription.deleted" {
+		switch ev.Type {
+		case "customer.subscription.created":
+			out.Type = "subscribed"
+		case "customer.subscription.deleted":
 			out.Type = "canceled"
+		default:
+			out.Type = "updated"
 		}
 		out.Customer = customerID(s.Customer)
 		out.SubscriptionID = s.ID

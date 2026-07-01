@@ -43,6 +43,16 @@ func TestParseWebhook(t *testing.T) {
 		t.Errorf("subscription event: %+v", ev)
 	}
 
+	// customer.subscription.created -> subscribed (a new sub via API, no checkout)
+	created := []byte(`{"type":"customer.subscription.created","data":{"object":{"id":"sub_2","customer":"cus_2","items":{"data":[{"price":{"metadata":{"pac.key":"product:pro:price:monthly"}}}]}}}}`)
+	ev, err = a.ParseWebhook(created, signStripe(t, created, secret), secret)
+	if err != nil {
+		t.Fatalf("created: %v", err)
+	}
+	if ev.Type != "subscribed" || ev.Customer != "cus_2" || ev.PriceKey != "product:pro:price:monthly" {
+		t.Errorf("created event: %+v", ev)
+	}
+
 	// tampered/invalid signature -> error (no event leaks through)
 	if _, err := a.ParseWebhook(checkout, "t=1,v1=deadbeef", secret); err == nil {
 		t.Error("expected signature verification to fail")

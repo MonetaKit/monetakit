@@ -44,3 +44,6 @@ sync-schema:
 
 tidy:
 	go mod tidy
+
+webhook-e2e: ## opt-in: drive webhookd with real Stripe events (stripe listen + trigger)
+	./scripts/webhook-e2e.sh
