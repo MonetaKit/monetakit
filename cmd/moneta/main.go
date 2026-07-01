@@ -9,6 +9,9 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
+	"strings"
+	"time"
 
 	"github.com/monetakit/monetakit/adapterkit"
 	"github.com/monetakit/monetakit/adapters/stripe" // bundled first-class adapter
@@ -149,7 +152,72 @@ func cmdApply(args []string) {
 		for _, m := range res.Migrations {
 			fmt.Printf("  migrated %s: %s -> %s (%s)\n", m.Key, m.FromID, m.ToID, m.Policy)
 		}
+		writeMigrations(filepath.Dir(path), name, res.Migrations)
 	}
+}
+
+type migrationRecord struct {
+	Index     int    `json:"index"`
+	Provider  string `json:"provider"`
+	Key       string `json:"key"`
+	FromID    string `json:"fromId"`
+	ToID      string `json:"toId"`
+	Policy    string `json:"policy"`
+	AppliedAt string `json:"appliedAt"`
+}
+
+// writeMigrations appends grandfather migrations to the committed ledger under
+// <baseDir>/migrations/NNNN_<slug>.json (like DB migrations).
+func writeMigrations(baseDir, provider string, migs []adapterkit.Migration) {
+	if len(migs) == 0 {
+		return
+	}
+	dir := filepath.Join(baseDir, "migrations")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		fmt.Fprintln(os.Stderr, "moneta:", err)
+		return
+	}
+	idx := nextMigrationIndex(dir)
+	for _, m := range migs {
+		idx++
+		rec := migrationRecord{idx, provider, m.Key, m.FromID, m.ToID, m.Policy, time.Now().UTC().Format(time.RFC3339)}
+		data, _ := json.MarshalIndent(rec, "", "  ")
+		fn := fmt.Sprintf("%04d_%s.json", idx, slug(m.Key))
+		if err := os.WriteFile(filepath.Join(dir, fn), append(data, '\n'), 0o644); err != nil {
+			fmt.Fprintln(os.Stderr, "moneta:", err)
+			continue
+		}
+		fmt.Printf("  ledger: migrations/%s\n", fn)
+	}
+}
+
+func nextMigrationIndex(dir string) int {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return 0
+	}
+	max := 0
+	for _, e := range entries {
+		name := e.Name()
+		if i := strings.IndexByte(name, '_'); i > 0 {
+			if n, err := strconv.Atoi(name[:i]); err == nil && n > max {
+				max = n
+			}
+		}
+	}
+	return max
+}
+
+func slug(key string) string {
+	var b strings.Builder
+	for _, r := range key {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	return b.String()
 }
 
 // dropArchives removes archive changes and warns (prevent-destroy: omission is
