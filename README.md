@@ -2,103 +2,143 @@
 
 <p align="center">
   <b>Pricing &amp; subscriptions as code, PSP-agnostic.</b><br>
-  Author your pricing in the <a href="https://planfile.dev">Planfile</a> format, plan/apply it to any
-  payment service provider, and self-manage the recurring engine.
+  Author your pricing in a <b>Planfile</b>, <code>plan</code>/<code>apply</code> it to any payment
+  service provider, then check entitlements, take usage and handle webhooks at runtime.
 </p>
 
 ```bash
-# install the moneta CLI (single static binary)
-curl -fsSL monetakit.sh/install | sh
-# or
-npm i -g monetakit
+# the moneta CLI (single static binary) + the runtime SDK
+npm i -g monetakit          # or: curl -fsSL monetakit.sh/install | sh
+npm i @monetakit/sdk
 ```
 
 ```hcl
-# Planfile  (examples/Planfile)
+# Planfile — a price with a `recurring` block is a subscription; without one, one-time.
+feature "sso"   { type = "boolean" }
+feature "seats" { type = "seat" }
+
 product "pro" {
   name       = "Professional"
-  managed_by = "self"            # our engine runs the recurring charge → skips Stripe Billing's %
+  managed_by = "self"
+
   entitlements = {
     sso   = true
-    seats = { included = 5, overage = 800 }
+    seats = { included = 5, overage = 800 } # 800 = per extra seat (smallest unit)
   }
-  # a price with a `recurring` block is a subscription; without one it is one-time
-  price "monthly" { amount = 2000, currency = "usd", recurring = { interval = "month" } }
-  price "monthly-br" { amount = 9900, currency = "brl", recurring = { interval = "month" } }
+
+  price "monthly" {
+    amount    = 2000
+    currency  = "usd"
+    recurring = { interval = "month" }
+  }
+  price "annual" {
+    amount    = 20000
+    currency  = "usd"
+    recurring = { interval = "year" }
+  }
 }
 
-routing { usd = "stripe", brl = "paypal" }   # one catalog, fanned out by currency → PSP
+routing { usd = "stripe" } # one catalog, fanned out by currency -> PSP
+
+provider "stripe" { mode = "test" }
 ```
 
 ```bash
-moneta plan      # diff your Planfile against each PSP's live state
-moneta apply     # apply changes (with existing-subscriber migration semantics)
-moneta import    # import an existing PSP catalog into a Planfile
+moneta plan             # diff your Planfile against each PSP's live state (--json for tooling)
+moneta apply            # sync (immutable price chains + grandfather migrations; archive, never delete)
+moneta import           # import an existing PSP catalog into a Planfile
+moneta usage --customer cus_x --feature apiCalls --qty 5   # report metered usage
+moneta drift            # out-of-band catalog-edit timeline (from the webhook drift monitor)
 ```
-
-Docs: **[monetakit.dev](https://monetakit.dev)** · Format: **[planfile.dev](https://planfile.dev)**
 
 ---
 
-## What it is
+## What works today
 
-A self-hostable, open-source billing layer that sits on top of any PSP (Stripe, PayPal, …). You declare
-your products, features, prices and billing modes in a `Planfile`, and MonetaKit:
+- **Author + sync (Stripe).** Products; subscription / one-time / **metered** prices (per-unit,
+  fractional, and **graduated / volume tiers**); features (`boolean` / `seat` / `meter` with
+  `sum|count|last`); entitlements — an entitlement `overage` **auto-compiles to a metered overage
+  price**; currency → PSP routing. `plan` / `apply` with immutable price version chains + existing-
+  subscriber grandfather migrations, **archive-never-delete** (prevent-destroy), resolved price ids
+  written back to the lock.
+- **Money rigor.** The 139 Stripe-supported currencies × ISO 4217 decimals; compile-time amount
+  validation (unknown currency, over-8-digits, `amount`/`amount_decimal` exclusivity, ≤12 dp);
+  **human-readable amounts** in `compile` / `plan` that catch the zero-decimal trap (`amount = 100,
+  currency = "twd"` shows as `1.00 TWD`, not NT$100).
+- **Runtime SDK** — `@monetakit/sdk`, TypeScript, **zero-dependency and edge-native** (Web Crypto +
+  `fetch`), so the same code runs on Cloudflare Workers / Node / Bun / Deno, under Next.js / Hono /
+  TanStack Start:
+  - `check(catalog, customer, feature)` — the entitlement gate (reference impl; other languages
+    validated by shared conformance vectors).
+  - `createCheckout(...)`, `parseWebhook(...)` (signature-verified), `resolvePriceId(...)`.
+- **Drift detection.** Out-of-band edits in Stripe are caught **in real time** from webhooks
+  (Terraform can only poll), classified `display` (tolerable) vs `structural` (major impact),
+  appended to a versioned ledger, shown by `moneta drift`.
+- **Versioned output contract.** `moneta plan --json` and the drift ledger conform to
+  `schema/plan.schema.json` / `schema/drift.schema.json` (`formatVersion`, additive-only) — like
+  Terraform's plan JSON, for CI / dashboards / other-language tooling.
 
-1. **Syncs it to your PSPs** — `plan` / `apply`, with immutable-price version chains and existing-subscriber
-   migration semantics; one set of products fanned out across currencies/PSPs.
-2. **Self-manages the recurring engine** — state machine, durable scheduler, dunning, invoicing — so you can
-   run subscriptions on a pure gateway, and skip Stripe Billing's ~0.5–0.8% fee by charging saved payment
-   methods on a schedule you control.
-3. **Gives one runtime entitlement check** — `check(user, "sso")` — consistent across regions and PSPs.
+```ts
+// runtime, self-hosted at the edge (Hono / Workers shown; Next.js & TanStack use the same calls)
+import { check, createCheckout, parseWebhookRequest } from "@monetakit/sdk";
+import catalog from "./planfile.lock.json";
+
+app.post("/webhooks/stripe", async (c) => {
+  const event = await parseWebhookRequest(c.req.raw, c.env.STRIPE_WEBHOOK_SECRET); // verifies + normalizes
+  // event.priceKey === "product:pro:price:monthly" (from the price's pac.key metadata) -> upsert your store
+});
+
+app.get("/api/export", (c) => {
+  if (!check(catalog, { product: userPlan }, "sso").allowed) return c.json({ error: "upgrade" }, 402);
+  // ...
+});
+```
 
 ## Architecture: Go spine, TS downstream
 
-The authoring format is **HCL** (declarative → parsed, not evaluated), so the toolchain spine is **Go**
-(native HCL, single static binary, Terraform-style). Everything downstream of the IR is TypeScript,
-generated from one neutral contract.
+The authoring format is **HCL** (declarative → parsed, not evaluated), so the toolchain spine is
+**Go** (native HCL, single static binary, Terraform-style). The compiled Planfile (a JSON IR/lock) is
+the neutral contract; everything downstream — the runtime SDK, per-language checks — derives from it.
 
 ```
-Planfile (*.pf.hcl) ──(Go, the only HCL parser)──▶ IR (JSON) ──▶ everything else is downstream
+Planfile ──(Go, the only HCL parser)──▶ compiled lock (JSON) ──▶ runtime SDK & tooling (any language)
 ```
 
 | Layer | Language |
 |---|---|
-| `moneta` CLI, `planfiled` engine, `planfile` compiler, adapter-kit, adapters | **Go** |
-| entitlement SDK (`check()`), codegen, frontend pricing UIs | **TypeScript** (+ generated per language) |
-| `schema/` (IR + capabilities JSON Schema) | neutral, single source of truth |
+| `moneta` CLI + `stripe` adapter, `planfile` compiler, `adapterkit`, `core` | **Go** |
+| runtime SDK (`check` / `createCheckout` / `parseWebhook`) | **TypeScript** (reference; other langs via conformance) |
+| `schema/` (IR, capabilities, **plan, drift** JSON Schema) | neutral, single source of truth |
 
 ## Monorepo layout
 
 ```
-go.mod                        module github.com/monetakit/monetakit
-cmd/moneta/                    CLI (bundles the Stripe adapter)
-cmd/planfiled/                 self-managed recurring engine (stateless over Postgres)
-planfile/                      the Planfile format: IR structs, HCL compile/decompile, validate
-adapterkit/                    stable PaymentProvider interface + capability + conformance
-adapters/
-  stripe/                      tier: core   (native + self-managed/gateway modes)
-  paypal/                      tier: official
-core/                          engine: plan/diff/apply, state, migration ledger
-schema/                        ir.schema.json, capabilities.schema.json  (neutral contract)
-conformance/                   language-neutral test vectors
-packages/                      TypeScript downstream: planfile (IR types), sdk, codegen
-examples/                      Planfile → planfile.lock.json (compiled by `moneta compile`)
+cmd/moneta/       CLI: compile / plan / apply / import / usage / drift
+cmd/webhookd/     test-mode webhook receiver + real-time drift monitor
+planfile/         the Planfile format: IR, HCL compile/decompile, validate, currency/amount rules
+adapterkit/       PaymentProvider + optional UsageReporter / WebhookParser / DriftDetector
+adapters/stripe/  tier: core (stripe-go) — Read/Apply, meters, ParseWebhook, DetectDrift
+core/             diff/plan, plan --json + drift ledger, id-writeback, migration ledger
+schema/           ir / capabilities / plan / drift  (versioned neutral contract)
+packages/sdk/     @monetakit/sdk — check / checkout / webhook / catalog (+ conformance vectors)
+examples/         reference/Planfile, hono-cloudflare/  (compiled to planfile.lock.json)
+docs/             planfile.md (format), json-format.md (output contract)
 ```
 
 ## Adapter tiers
 
-- **core** — bundled in the CLI, maintained to the highest bar, the reference. Today: **Stripe**.
-- **official** — first-party, installed on demand. Today: **PayPal**.
-- **community** — third-party, published as `monetakit-adapter-*`, built against `@monetakit/adapter-kit`
-  and validated by the conformance suite. The long tail of regional PSPs lives here.
+- **core** — bundled in the CLI, the reference, highest bar. Today: **Stripe** (via `stripe-go`).
+- **official** — first-party, installed on demand. *Planned: PayPal.*
+- **community** — third-party `monetakit-adapter-*`, built against `@monetakit/adapter-kit` and
+  validated by the conformance suite.
 
-New PSPs are installed on demand (Terraform-provider model), so `packages/` stays small.
+## Roadmap
 
-## Status
-
-Early scaffold — the Go spine compiles and both binaries run; core logic is stubbed. First milestone:
-`planfile.Compile` (`*.pf.hcl` → IR, validated against `schema/ir.schema.json`), then `moneta plan`
-against a Stripe test account.
-
-Planning notes (bilingual) live in `../internal-docs/`.
+- **Self-managed recurring engine** (`planfiled`) — durable scheduler, dunning, invoicing, so you can
+  run subscriptions on a pure gateway and skip Stripe Billing's ~0.5–0.8% fee. *(Not built yet.)*
+- **PayPal adapter** (Rule-of-Three for the `adapterkit` interface).
+- **`@monetakit/react`** — `<Gate>` / `useEntitlement` / `<PricingTable>` + feature-name types
+  generated from the Planfile.
+- **Affected-subscription impact** — surface active-subscription counts in `plan` / `drift`.
+- **Docs sites** — [monetakit.dev](https://monetakit.dev) (product) · [planfile.dev](https://planfile.dev)
+  (format). For now, see [`docs/`](docs/).
