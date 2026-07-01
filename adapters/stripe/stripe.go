@@ -338,16 +338,12 @@ func (a *Adapter) Read() (adapterkit.CanonicalState, error) {
 		Managed:  map[string]adapterkit.ManagedRef{},
 	}
 
-	var products struct {
-		Data []stripeProduct `json:"data"`
-	}
-	if err := a.get("/v1/products?limit=100", &products); err != nil {
+	products, err := listAll(a, "/v1/products", func(p stripeProduct) string { return p.ID })
+	if err != nil {
 		return state, err
 	}
-	var prices struct {
-		Data []stripePrice `json:"data"`
-	}
-	if err := a.get("/v1/prices?limit=100", &prices); err != nil {
+	prices, err := listAll(a, "/v1/prices", func(p stripePrice) string { return p.ID })
+	if err != nil {
 		return state, err
 	}
 
@@ -360,19 +356,19 @@ func (a *Adapter) Read() (adapterkit.CanonicalState, error) {
 			}
 		}
 	}
-	for _, p := range products.Data {
+	for _, p := range products {
 		addManaged(p.Metadata, p.ID)
 	}
-	for _, p := range prices.Data {
+	for _, p := range prices {
 		addManaged(p.Metadata, p.ID)
 	}
 
 	byProduct := map[string][]stripePrice{}
-	for _, p := range prices.Data {
+	for _, p := range prices {
 		byProduct[p.Product] = append(byProduct[p.Product], p)
 	}
 
-	for _, prod := range products.Data {
+	for _, prod := range products {
 		plan := planfile.Plan{
 			Key:         "plan:" + prod.ID,
 			DisplayName: prod.Name,
@@ -427,6 +423,34 @@ func statusOf(active bool) string {
 		return "active"
 	}
 	return "archived"
+}
+
+// listAll fetches every page of a Stripe list endpoint via cursor pagination
+// (has_more + starting_after), so accounts with >100 objects aren't truncated.
+func listAll[T any](a *Adapter, path string, idOf func(T) string) ([]T, error) {
+	var all []T
+	after := ""
+	for {
+		q := path + "?limit=100"
+		if after != "" {
+			q += "&starting_after=" + after
+		}
+		var page struct {
+			Data    []T  `json:"data"`
+			HasMore bool `json:"has_more"`
+		}
+		if err := a.get(q, &page); err != nil {
+			return nil, err
+		}
+		all = append(all, page.Data...)
+		if !page.HasMore || len(page.Data) == 0 {
+			return all, nil
+		}
+		after = idOf(page.Data[len(page.Data)-1])
+		if after == "" {
+			return all, nil
+		}
+	}
 }
 
 func (a *Adapter) get(path string, out any) error {
