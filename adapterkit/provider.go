@@ -20,6 +20,12 @@ type Capabilities struct {
 	APICreatablePlans  bool   `json:"apiCreatablePlans"`
 	TieredPricing      string `json:"tieredPricing"` // full | limited | none
 	MultiPhase         bool   `json:"multiPhase"`
+
+	// MaxIntervalCount declares, per supported billing interval, the maximum
+	// interval_count this PSP accepts. Keys = supported intervals; values = the
+	// count cap (e.g. Stripe {month:12, year:1} => interval x count <= 1 year).
+	// A nil/empty map means "no interval constraints declared" (checks skipped).
+	MaxIntervalCount map[planfile.Interval]int `json:"maxIntervalCount,omitempty"`
 }
 
 // Money is the layer-1 primitive unit.
@@ -111,6 +117,24 @@ func Negotiate(ir planfile.IR, p PaymentProvider) []string {
 	for key, product := range ir.Products {
 		if product.ManagedBy == "provider" && caps.RecurringEngine == "none" {
 			problems = append(problems, fmt.Sprintf("%s: managedBy=provider, but %s has no recurring engine (self-managed only)", key, p.Name()))
+		}
+		if len(caps.MaxIntervalCount) == 0 {
+			continue // PSP declared no interval constraints
+		}
+		for label, lp := range product.Prices {
+			if lp.Recurring == nil {
+				continue
+			}
+			count := lp.Recurring.Count
+			if count == 0 {
+				count = 1
+			}
+			max, ok := caps.MaxIntervalCount[lp.Recurring.Interval]
+			if !ok {
+				problems = append(problems, fmt.Sprintf("%s/%s: %s doesn't support %q billing intervals", key, label, p.Name(), lp.Recurring.Interval))
+			} else if count > max {
+				problems = append(problems, fmt.Sprintf("%s/%s: %s caps %q interval_count at %d (got %d)", key, label, p.Name(), lp.Recurring.Interval, max, count))
+			}
 		}
 	}
 	return problems

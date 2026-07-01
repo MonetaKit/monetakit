@@ -40,9 +40,30 @@ type LogicalPrice struct {
 	Versions     []PriceVersion `json:"versions"`
 }
 
+// Interval is the billing period unit. Canonical Stripe vocabulary (year, not
+// "yearly"/"annually"); sub-periods like biweekly are expressed as week + count=2.
+type Interval string
+
+const (
+	IntervalDay   Interval = "day"
+	IntervalWeek  Interval = "week"
+	IntervalMonth Interval = "month"
+	IntervalYear  Interval = "year"
+)
+
+// Valid reports whether i is one of the four canonical intervals. The JSON
+// Schema enum is the source of truth; this mirrors it for Go-side guards.
+func (i Interval) Valid() bool {
+	switch i {
+	case IntervalDay, IntervalWeek, IntervalMonth, IntervalYear:
+		return true
+	}
+	return false
+}
+
 type Recurring struct {
-	Interval string `json:"interval"` // day | week | month | year
-	Count    int    `json:"count,omitempty"`
+	Interval Interval `json:"interval"`
+	Count    int      `json:"count,omitempty"`
 }
 
 type PriceVersion struct {

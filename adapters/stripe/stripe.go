@@ -58,6 +58,13 @@ func (a *Adapter) Capabilities() adapterkit.Capabilities {
 		APICreatablePlans:  true,
 		TieredPricing:      "full",
 		MultiPhase:         true,
+		// Stripe requires interval x count <= 1 year.
+		MaxIntervalCount: map[planfile.Interval]int{
+			planfile.IntervalDay:   365,
+			planfile.IntervalWeek:  52,
+			planfile.IntervalMonth: 12,
+			planfile.IntervalYear:  1,
+		},
 	}
 }
 
@@ -211,7 +218,10 @@ func (a *Adapter) createPrice(productID, key string, amount int, currency string
 	form.Set("currency", currency)
 	form.Set("unit_amount", strconv.Itoa(amount))
 	if recurring != nil {
-		form.Set("recurring[interval]", recurring.Interval)
+		if !recurring.Interval.Valid() {
+			return "", fmt.Errorf("stripe: invalid recurring interval %q", recurring.Interval)
+		}
+		form.Set("recurring[interval]", string(recurring.Interval))
 		if recurring.Count > 1 {
 			form.Set("recurring[interval_count]", strconv.Itoa(recurring.Count))
 		}
@@ -377,7 +387,7 @@ func (a *Adapter) Read() (adapterkit.CanonicalState, error) {
 				if count == 0 {
 					count = 1
 				}
-				rec = &planfile.Recurring{Interval: pr.Recurring.Interval, Count: count}
+				rec = &planfile.Recurring{Interval: planfile.Interval(pr.Recurring.Interval), Count: count}
 			}
 			p.Prices[pr.ID] = planfile.LogicalPrice{
 				Key:       fmt.Sprintf("product:%s:price:%s", prod.ID, pr.ID),

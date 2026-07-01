@@ -61,7 +61,7 @@ func ImportIR(state adapterkit.CanonicalState, provider string) planfile.IR {
 func priceLabel(lp planfile.LogicalPrice) string {
 	suffix := "once"
 	if lp.Recurring != nil {
-		suffix = lp.Recurring.Interval
+		suffix = string(lp.Recurring.Interval)
 	}
 	return lp.Currency + "-" + suffix
 }

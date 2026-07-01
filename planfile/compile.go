@@ -114,7 +114,7 @@ func transform(root map[string]any) (IR, error) {
 				TaxInclusive: toBool(pb["tax_inclusive"]),
 			}
 			if rec, ok := pb["recurring"].(map[string]any); ok {
-				lp.Recurring = &Recurring{Interval: toString(rec["interval"]), Count: toInt(rec["count"])}
+				lp.Recurring = &Recurring{Interval: Interval(toString(rec["interval"])), Count: toInt(rec["count"])}
 			}
 			ver := PriceVersion{
 				V:           1,

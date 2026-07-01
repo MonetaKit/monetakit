@@ -88,6 +88,13 @@ func cmdPlan(args []string) {
 			fmt.Printf("%s: adapter not bundled — skipped\n\n", name)
 			continue
 		}
+		if problems := adapterkit.Negotiate(ir, prov); len(problems) > 0 {
+			fmt.Printf("%s: %d compatibility problem(s):\n", name, len(problems))
+			for _, p := range problems {
+				fmt.Printf("  ! %s\n", p)
+			}
+			fmt.Println()
+		}
 		live, err := prov.Read()
 		if err != nil {
 			fmt.Printf("%s: read failed: %v\n\n", name, err)
@@ -129,6 +136,13 @@ func cmdApply(args []string) {
 		prov := providerFor(name)
 		if prov == nil {
 			fmt.Printf("%s: adapter not bundled — skipped\n", name)
+			continue
+		}
+		if problems := adapterkit.Negotiate(ir, prov); len(problems) > 0 {
+			fmt.Printf("%s: refusing to apply — %d compatibility problem(s):\n", name, len(problems))
+			for _, p := range problems {
+				fmt.Printf("  ! %s\n", p)
+			}
 			continue
 		}
 		live, err := prov.Read()
