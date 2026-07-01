@@ -1,13 +1,13 @@
 {
   "name": "@monetakit/sdk",
   "version": "0.0.0",
-  "description": "MonetaKit runtime entitlement SDK — check(user, feature). PSP-agnostic, consistent across regions. Reference (TS) implementation; other languages are generated from the IR schema.",
+  "description": "MonetaKit runtime entitlement SDK — check(ir, customer, feature). Pure and PSP-agnostic; the reference implementation validated by the shared conformance vectors.",
   "keywords": ["monetakit", "entitlements", "paywall", "feature-gating"],
   "type": "module",
   "main": "./src/index.ts",
   "license": "MIT",
   "publishConfig": { "access": "public" },
-  "dependencies": {
-    "planfile": "workspace:*"
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/*.test.ts"
   }
 }

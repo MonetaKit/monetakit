@@ -1,53 +1,62 @@
-/**
- * Runtime entitlement checks — provider-agnostic, inherently consistent across PSPs and countries.
- *
- * Because PayPal/Braintree/TW have no concept of entitlements, the source of truth for entitlements
- * always lives in our layer (see docs/04). `check()` does not care which PSP or which country the customer paid through.
- *
- * Co-located with the authoring layer: it imports the same config types, so price/quota changes sync automatically. Skeleton sketch.
- */
+// @monetakit/sdk — runtime entitlement checks.
+//
+// Pure and PSP-agnostic: given a plan's entitlements (from the compiled IR) and
+// a customer's current usage, decide whether a feature is allowed. State (which
+// plan the customer is on, current usage) is supplied by the caller, so this
+// works the same whether that state comes from the app's DB or the engine.
+//
+// This is the reference implementation. Every other language's check() must
+// reproduce it exactly — enforced by the shared conformance vectors
+// (conformance/entitlements/vectors.json).
 
-import type { PlanfileConfig, Entitlement } from "planfile";
+export type Tier = { upTo: number | "inf"; amount: number };
+export type Overage = number | { tiers: Tier[]; basis?: "overage_units" | "total_usage" };
 
-export interface CustomerBilling {
-  customerId: string;
-  planKey: string; // current plan, e.g. "pro"
-  region: string; // determines the billing provider, but does not affect entitlement
-  /** current-period usage for meter-type features */
-  usage?: Record<string, number>;
-}
+/** boolean feature -> granted; number -> included quota; object -> quota + overage. */
+export type Entitlement = boolean | number | { included: number; overage?: Overage };
+
+export type Entitlements = Record<string, Entitlement>;
+export type Usage = Record<string, number>;
 
 export interface CheckResult {
   allowed: boolean;
+  /** remaining seat/meter quota (0 once at/over the included amount) */
+  remaining?: number;
   reason?: string;
-  remaining?: number; // remaining seat/meter quota
 }
 
-export class Entitlements<T extends PlanfileConfig> {
-  constructor(private readonly config: T) {}
+/**
+ * checkFeature is the conformance-level primitive: is `feature` allowed given a
+ * plan's entitlements and the customer's usage?
+ */
+export function checkFeature(entitlements: Entitlements, usage: Usage, feature: string): CheckResult {
+  const ent = entitlements[feature];
+  if (ent === undefined) return { allowed: false, reason: "not entitled" };
+  if (typeof ent === "boolean") return { allowed: ent };
 
-  /**
-   * `billing.check(customer, "sso")` — for a boolean feature, returns whether it is granted;
-   * for seat/meter, returns whether quota remains + how much is remaining.
-   */
-  check(customer: CustomerBilling, feature: keyof T["features"]): CheckResult {
-    const plan = this.config.plans[customer.planKey];
-    if (!plan) return { allowed: false, reason: "unknown plan" };
+  const included = typeof ent === "number" ? ent : ent.included;
+  const used = usage[feature] ?? 0;
 
-    const ent = plan.entitlements[feature as string] as Entitlement | undefined;
-    if (ent === undefined) return { allowed: false, reason: "not entitled" };
+  if (used < included) return { allowed: true, remaining: included - used };
 
-    if (typeof ent === "boolean") return { allowed: ent };
+  const hasOverage = typeof ent === "object" && ent.overage !== undefined;
+  if (hasOverage) return { allowed: true, remaining: 0, reason: "into overage" };
+  return { allowed: false, remaining: 0, reason: "limit reached" };
+}
 
-    const included = typeof ent === "number" ? ent : ent.included;
-    const used = customer.usage?.[feature as string] ?? 0;
-    const remaining = included - used;
-    const hasOverage = typeof ent === "object" && ent.overage !== undefined;
+/** Minimal shape of the compiled IR this SDK reads (plans -> entitlements). */
+export interface IRLite {
+  plans: Record<string, { entitlements: Entitlements }>;
+}
 
-    return {
-      allowed: remaining > 0 || hasOverage,
-      remaining: Math.max(0, remaining),
-      reason: remaining > 0 ? undefined : hasOverage ? "into overage" : "limit reached",
-    };
-  }
+export interface Customer {
+  plan: string;
+  usage?: Usage;
+}
+
+/** check resolves the customer's plan from the IR, then delegates to checkFeature. */
+export function check(ir: IRLite, customer: Customer, feature: string): CheckResult {
+  const plan = ir.plans[customer.plan];
+  if (!plan) return { allowed: false, reason: "unknown plan" };
+  return checkFeature(plan.entitlements, customer.usage ?? {}, feature);
 }
