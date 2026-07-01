@@ -1,0 +1,99 @@
+// Package adapterkit is the stable contract every PSP adapter implements —
+// first-class (core/official) and community alike. It also hosts the conformance
+// harness. Adapters run in-process with the engine/CLI, so they are Go.
+package adapterkit
+
+import (
+	"fmt"
+
+	"github.com/monetakit/monetakit/planfile"
+)
+
+// Capabilities declares what a PSP type supports. Mirrors
+// schema/capabilities.schema.json. recurringEngine=none forces self-managed.
+type Capabilities struct {
+	RecurringEngine    string `json:"recurringEngine"` // native | none
+	HasCatalog         bool   `json:"hasCatalog"`      // false => providerIds always unmanaged
+	ImmutablePrices    bool   `json:"immutablePrices"`
+	UsageMetering      bool   `json:"usageMetering"`
+	NativeEntitlements bool   `json:"nativeEntitlements"`
+	APICreatablePlans  bool   `json:"apiCreatablePlans"`
+	TieredPricing      string `json:"tieredPricing"` // full | limited | none
+	MultiPhase         bool   `json:"multiPhase"`
+}
+
+// Money is the layer-1 primitive unit.
+type Money struct {
+	Amount   int    `json:"amount"` // smallest currency unit
+	Currency string `json:"currency"`
+}
+
+type ChargeOpts struct {
+	IdempotencyKey string `json:"idempotencyKey"` // `${subscriptionID}:${periodStart}`
+	Description    string `json:"description,omitempty"`
+}
+
+type ChargeResult struct {
+	Status      string `json:"status"` // succeeded | failed | pending (async callback)
+	ProviderRef string `json:"providerRef"`
+}
+
+type PlanChange struct {
+	Key                   string `json:"key"`
+	Type                  string `json:"type"` // create | update | new_version | archive | noop
+	Provider              string `json:"provider"`
+	Detail                string `json:"detail"`
+	RequiresMigration     bool   `json:"requiresMigration,omitempty"`
+	AffectedSubscriptions int    `json:"affectedSubscriptions,omitempty"`
+}
+
+type Plan struct {
+	Provider string       `json:"provider"`
+	Changes  []PlanChange `json:"changes"`
+}
+
+type ApplyResult struct {
+	Applied     []PlanChange      `json:"applied"`
+	ProviderIDs map[string]string `json:"providerIds"`
+}
+
+// CanonicalState is the live catalog read back from a PSP, in IR terms.
+type CanonicalState struct {
+	Plans    map[string]planfile.Plan    `json:"plans"`
+	Features map[string]planfile.Feature `json:"features"`
+}
+
+// PaymentProvider is implemented by every adapter. Don't freeze this interface
+// until a second PSP (PayPal) has forced out the Stripe-isms (Rule of Three).
+type PaymentProvider interface {
+	Name() string
+	Capabilities() Capabilities
+
+	// Layer 1: money movement (every PSP has this).
+	Charge(token string, amount Money, opts ChargeOpts) (ChargeResult, error)
+	Vault(paymentMethod any) (token string, err error)
+
+	// Catalog reconcile (delegated only; self-managed PSPs are mostly no-ops).
+	Read() (CanonicalState, error)
+	Diff(desired planfile.IR, live CanonicalState) Plan
+	Apply(plan Plan) (ApplyResult, error)
+}
+
+// Negotiate checks, at plan-time, that the IR only uses capabilities the target
+// supports — failing loudly here instead of mid-apply. Empty slice => OK.
+func Negotiate(ir planfile.IR, p PaymentProvider) []string {
+	var problems []string
+	caps := p.Capabilities()
+	for key, plan := range ir.Plans {
+		if plan.Billing.UsageType == "metered" && !caps.UsageMetering {
+			problems = append(problems, fmt.Sprintf("%s: uses usage metering, but %s doesn't support it", key, p.Name()))
+		}
+		if len(plan.Billing.Phases) > 1 && !caps.MultiPhase {
+			problems = append(problems, fmt.Sprintf("%s: uses multi-phase billing, but %s doesn't support it", key, p.Name()))
+		}
+		if plan.ManagedBy == "provider" && caps.RecurringEngine == "none" {
+			problems = append(problems, fmt.Sprintf("%s: managedBy=provider, but %s has no recurring engine (self-managed only)", key, p.Name()))
+		}
+	}
+	return problems
+}
