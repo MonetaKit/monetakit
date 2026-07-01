@@ -14,10 +14,10 @@ func (f fakeProvider) Capabilities() Capabilities { return f.caps }
 func (fakeProvider) Charge(string, Money, ChargeOpts) (ChargeResult, error) {
 	return ChargeResult{}, nil
 }
-func (fakeProvider) Vault(any) (string, error)             { return "", nil }
-func (fakeProvider) Read() (CanonicalState, error)         { return CanonicalState{}, nil }
-func (fakeProvider) Diff(planfile.IR, CanonicalState) Plan { return Plan{} }
-func (fakeProvider) Apply(Plan) (ApplyResult, error)       { return ApplyResult{}, nil }
+func (fakeProvider) Vault(any) (string, error)                    { return "", nil }
+func (fakeProvider) Read() (CanonicalState, error)                { return CanonicalState{}, nil }
+func (fakeProvider) Diff(planfile.IR, CanonicalState) Plan        { return Plan{} }
+func (fakeProvider) Apply(planfile.IR, Plan) (ApplyResult, error) { return ApplyResult{}, nil }
 
 func meteredPlan() planfile.Plan {
 	return planfile.Plan{

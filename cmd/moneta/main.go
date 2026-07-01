@@ -27,7 +27,7 @@ func main() {
 	case "plan":
 		cmdPlan(os.Args[2:])
 	case "apply":
-		fmt.Println("moneta apply: TODO — apply plan incl. immutable-price migrations")
+		cmdApply(os.Args[2:])
 	case "import":
 		fmt.Println("moneta import: TODO — read a PSP catalog, decompile to a Planfile")
 	case "-h", "--help", "help":
@@ -91,6 +91,46 @@ func cmdPlan(args []string) {
 			continue
 		}
 		fmt.Println(core.Format(core.Diff(name, ir, live)))
+	}
+}
+
+// cmdApply: compile, then create each provider's missing objects (tagging pac.*).
+func cmdApply(args []string) {
+	path := planfilePath(args)
+	ir, err := planfile.Compile([]string{path})
+	if err != nil {
+		die(err)
+	}
+	if err := planfile.ValidateIR(ir); err != nil {
+		die(err)
+	}
+
+	names := make([]string, 0, len(ir.Providers))
+	for n := range ir.Providers {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+
+	for _, name := range names {
+		prov := providerFor(name)
+		if prov == nil {
+			fmt.Printf("%s: adapter not bundled — skipped\n", name)
+			continue
+		}
+		live, err := prov.Read()
+		if err != nil {
+			fmt.Printf("%s: read failed: %v\n", name, err)
+			continue
+		}
+		res, err := prov.Apply(ir, prov.Diff(ir, live))
+		if err != nil {
+			fmt.Printf("%s: apply failed: %v\n", name, err)
+			continue
+		}
+		fmt.Printf("%s: applied %d change(s)\n", name, len(res.Applied))
+		for _, c := range res.Applied {
+			fmt.Printf("  + %-30s %s\n", c.Key, res.ProviderIDs[c.Key])
+		}
 	}
 }
 

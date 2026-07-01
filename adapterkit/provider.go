@@ -88,7 +88,7 @@ type PaymentProvider interface {
 	// Catalog reconcile (delegated only; self-managed PSPs are mostly no-ops).
 	Read() (CanonicalState, error)
 	Diff(desired planfile.IR, live CanonicalState) Plan
-	Apply(plan Plan) (ApplyResult, error)
+	Apply(desired planfile.IR, plan Plan) (ApplyResult, error)
 }
 
 // Negotiate checks, at plan-time, that the IR only uses capabilities the target
