@@ -128,6 +128,25 @@ type WebhookParser interface {
 	ParseWebhook(payload []byte, signature, secret string) (WebhookEvent, error)
 }
 
+// Drift is an out-of-band change to a managed catalog object, detected from a
+// catalog webhook (product/price updated/deleted) compared against the lock.
+type Drift struct {
+	Kind     string `json:"kind"`             // none | display | structural | unmanaged
+	Key      string `json:"key,omitempty"`    // logical pac.key of the managed object
+	Object   string `json:"object,omitempty"` // PSP object id
+	Field    string `json:"field,omitempty"`  // name | active | deleted | existence
+	Expected string `json:"expected,omitempty"`
+	Actual   string `json:"actual,omitempty"`
+	Detail   string `json:"detail,omitempty"`
+}
+
+// DriftDetector inspects a catalog webhook and reports out-of-band changes to
+// managed objects. display drift is tolerable (a dashboard rename); structural
+// drift (archive/delete out of band) warrants a warning. Optional — type-assert.
+type DriftDetector interface {
+	DetectDrift(payload []byte, signature, secret string, lock planfile.IR) (Drift, error)
+}
+
 // PaymentProvider is implemented by every adapter. Don't freeze this interface
 // until a second PSP (PayPal) has forced out the Stripe-isms (Rule of Three).
 type PaymentProvider interface {

@@ -1,0 +1,46 @@
+{
+  "id": "evt_1ToXX9DDjyb9rlv8uIke8XBZ",
+  "object": "event",
+  "api_version": "2022-08-01",
+  "created": 1782948431,
+  "data": {
+    "object": {
+      "id": "prod_Uo9qLqbHvS5qZj",
+      "object": "product",
+      "active": true,
+      "attributes": [],
+      "created": 1782948431,
+      "default_price": null,
+      "description": "(created by Stripe CLI)",
+      "features": [],
+      "images": [],
+      "livemode": false,
+      "marketing_features": [],
+      "metadata": {
+        "foo": "bar"
+      },
+      "name": "myproduct",
+      "package_dimensions": null,
+      "shippable": null,
+      "statement_descriptor": null,
+      "tax_code": null,
+      "tax_details": null,
+      "type": "service",
+      "unit_label": null,
+      "updated": 1782948431,
+      "url": null
+    },
+    "previous_attributes": {
+      "metadata": {
+        "foo": null
+      }
+    }
+  },
+  "livemode": false,
+  "pending_webhooks": 2,
+  "request": {
+    "id": "req_75B2TxtSIjtb8i",
+    "idempotency_key": "b1b5bd9d-ae85-45cb-a9de-09cd090abf77"
+  },
+  "type": "product.updated"
+}

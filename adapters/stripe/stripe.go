@@ -761,9 +761,70 @@ func subscriptionPriceKey(s *stripesdk.Subscription) string {
 	return ""
 }
 
+// DetectDrift verifies a catalog webhook (product/price updated or deleted) and,
+// for objects we manage (pac.managed=true), reports out-of-band changes vs the
+// lock. We tag our own archives pac.managed=false, so an object still marked
+// managed but archived/renamed means a human edited it directly in Stripe.
+func (a *Adapter) DetectDrift(payload []byte, signature, secret string, lock planfile.IR) (adapterkit.Drift, error) {
+	ev, err := webhook.ConstructEventWithOptions(payload, signature, secret,
+		webhook.ConstructEventOptions{IgnoreAPIVersionMismatch: true})
+	if err != nil {
+		return adapterkit.Drift{}, fmt.Errorf("stripe: webhook verification: %w", err)
+	}
+	switch ev.Type {
+	case "product.updated", "product.deleted":
+		var p stripeProduct
+		if err := json.Unmarshal(ev.Data.Raw, &p); err != nil {
+			return adapterkit.Drift{}, err
+		}
+		return productDrift(string(ev.Type), p, lock), nil
+	case "price.updated", "price.deleted":
+		var pr stripePrice
+		if err := json.Unmarshal(ev.Data.Raw, &pr); err != nil {
+			return adapterkit.Drift{}, err
+		}
+		return priceDrift(string(ev.Type), pr, lock), nil
+	}
+	return adapterkit.Drift{Kind: "none"}, nil
+}
+
+func productDrift(evType string, p stripeProduct, lock planfile.IR) adapterkit.Drift {
+	key := p.Metadata["pac.key"]
+	if p.Metadata["pac.managed"] != "true" || key == "" {
+		return adapterkit.Drift{Kind: "unmanaged", Object: p.ID}
+	}
+	prod := findProduct(lock, key)
+	switch {
+	case evType == "product.deleted" || prod == nil:
+		return adapterkit.Drift{Kind: "structural", Key: key, Object: p.ID, Field: "deleted", Detail: "managed product removed out of band"}
+	case !p.Active:
+		return adapterkit.Drift{Kind: "structural", Key: key, Object: p.ID, Field: "active", Expected: "active", Actual: "archived", Detail: "product archived out of band"}
+	case p.Name != prod.DisplayName:
+		return adapterkit.Drift{Kind: "display", Key: key, Object: p.ID, Field: "name", Expected: prod.DisplayName, Actual: p.Name, Detail: "product renamed in Stripe"}
+	}
+	return adapterkit.Drift{Kind: "none", Key: key, Object: p.ID}
+}
+
+func priceDrift(evType string, pr stripePrice, lock planfile.IR) adapterkit.Drift {
+	key := pr.Metadata["pac.key"]
+	if pr.Metadata["pac.managed"] != "true" || key == "" {
+		return adapterkit.Drift{Kind: "unmanaged", Object: pr.ID}
+	}
+	_, lp := findPrice(lock, key)
+	switch {
+	case evType == "price.deleted" || lp == nil:
+		return adapterkit.Drift{Kind: "structural", Key: key, Object: pr.ID, Field: "deleted", Detail: "managed price removed out of band"}
+	case !pr.Active:
+		// prices are immutable, so out-of-band changes show up as archival.
+		return adapterkit.Drift{Kind: "structural", Key: key, Object: pr.ID, Field: "active", Expected: "active", Actual: "archived", Detail: "price archived out of band"}
+	}
+	return adapterkit.Drift{Kind: "none", Key: key, Object: pr.ID}
+}
+
 // Compile-time proof the adapter satisfies the contract.
 var (
 	_ adapterkit.PaymentProvider = (*Adapter)(nil)
 	_ adapterkit.UsageReporter   = (*Adapter)(nil)
 	_ adapterkit.WebhookParser   = (*Adapter)(nil)
+	_ adapterkit.DriftDetector   = (*Adapter)(nil)
 )
