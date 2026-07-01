@@ -202,10 +202,13 @@ func (a *Adapter) createPrice(productID, key string, amount int, currency, inter
 	return pr.ID, nil
 }
 
-// archivePrice deactivates a price for new sales; existing subscriptions keep it.
+// archivePrice deactivates a price for new sales (existing subscriptions keep it)
+// and marks it pac.managed=false so it no longer collides with the new version's
+// pac.key when we read state back.
 func (a *Adapter) archivePrice(id string) error {
 	form := url.Values{}
 	form.Set("active", "false")
+	form.Set("metadata[pac.managed]", "false")
 	var pr stripePrice
 	return a.post("/v1/prices/"+id, form, &pr)
 }
