@@ -24,7 +24,7 @@ func sign(t *testing.T, body, secret string) string {
 func TestHandler(t *testing.T) {
 	const secret = "whsec_test"
 	var out strings.Builder
-	h := newHandler(stripe.New(), secret, "", &out)
+	h := newHandler(stripe.New(), secret, "", nil, &out)
 
 	body := `{"type":"customer.subscription.deleted","data":{"object":{"id":"sub_1","customer":"cus_1","items":{"data":[{"price":{"metadata":{"pac.key":"product:pro:price:monthly"}}}]}}}}`
 
