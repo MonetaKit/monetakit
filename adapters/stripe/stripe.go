@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/monetakit/monetakit/adapterkit"
+	"github.com/monetakit/monetakit/core"
 	"github.com/monetakit/monetakit/planfile"
 )
 
@@ -65,7 +66,7 @@ func (a *Adapter) Charge(token string, amount adapterkit.Money, opts adapterkit.
 }
 func (a *Adapter) Vault(paymentMethod any) (string, error) { return "", errTODO }
 func (a *Adapter) Diff(desired planfile.IR, live adapterkit.CanonicalState) adapterkit.Plan {
-	return adapterkit.Plan{Provider: "stripe"}
+	return core.Diff("stripe", desired, live)
 }
 func (a *Adapter) Apply(plan adapterkit.Plan) (adapterkit.ApplyResult, error) {
 	return adapterkit.ApplyResult{}, errTODO
@@ -76,17 +77,19 @@ var errTODO = errors.New("stripe: not implemented")
 // --- Read: live Stripe catalog -> CanonicalState (drives `moneta import` / drift) ---
 
 type stripeProduct struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Active bool   `json:"active"`
+	ID       string            `json:"id"`
+	Name     string            `json:"name"`
+	Active   bool              `json:"active"`
+	Metadata map[string]string `json:"metadata"`
 }
 
 type stripePrice struct {
-	ID         string `json:"id"`
-	Product    string `json:"product"`
-	Currency   string `json:"currency"`
-	UnitAmount int    `json:"unit_amount"`
-	Active     bool   `json:"active"`
+	ID         string            `json:"id"`
+	Product    string            `json:"product"`
+	Currency   string            `json:"currency"`
+	UnitAmount int               `json:"unit_amount"`
+	Active     bool              `json:"active"`
+	Metadata   map[string]string `json:"metadata"`
 }
 
 // Read lists Stripe products and prices and maps them into CanonicalState.
@@ -96,6 +99,7 @@ func (a *Adapter) Read() (adapterkit.CanonicalState, error) {
 	state := adapterkit.CanonicalState{
 		Plans:    map[string]planfile.Plan{},
 		Features: map[string]planfile.Feature{},
+		Managed:  map[string]adapterkit.ManagedRef{},
 	}
 
 	var products struct {
@@ -109,6 +113,21 @@ func (a *Adapter) Read() (adapterkit.CanonicalState, error) {
 	}
 	if err := a.get("/v1/prices?limit=100", &prices); err != nil {
 		return state, err
+	}
+
+	// Objects tagged pac.managed=true are ours; index them by logical key.
+	addManaged := func(meta map[string]string, id string) {
+		if meta["pac.managed"] == "true" {
+			if k := meta["pac.key"]; k != "" {
+				state.Managed[k] = adapterkit.ManagedRef{ID: id, Hash: meta["pac.hash"]}
+			}
+		}
+	}
+	for _, p := range products.Data {
+		addManaged(p.Metadata, p.ID)
+	}
+	for _, p := range prices.Data {
+		addManaged(p.Metadata, p.ID)
 	}
 
 	byProduct := map[string][]stripePrice{}

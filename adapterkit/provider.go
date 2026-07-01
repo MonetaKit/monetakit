@@ -61,6 +61,18 @@ type ApplyResult struct {
 type CanonicalState struct {
 	Plans    map[string]planfile.Plan    `json:"plans"`
 	Features map[string]planfile.Feature `json:"features"`
+
+	// Managed maps a MonetaKit logical key (pac.key metadata) to the live object
+	// we manage on this PSP. Built from provider metadata; the basis for Diff
+	// (objects without pac.managed are unmanaged and ignored).
+	Managed map[string]ManagedRef `json:"managed,omitempty"`
+}
+
+// ManagedRef is a live provider object we manage: its id and content hash
+// (pac.hash), used to detect create / update / drift.
+type ManagedRef struct {
+	ID   string `json:"id"`
+	Hash string `json:"hash"`
 }
 
 // PaymentProvider is implemented by every adapter. Don't freeze this interface

@@ -8,8 +8,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 
-	_ "github.com/monetakit/monetakit/adapters/stripe" // bundled first-class adapter
+	"github.com/monetakit/monetakit/adapterkit"
+	"github.com/monetakit/monetakit/adapters/stripe" // bundled first-class adapter
+	"github.com/monetakit/monetakit/core"
 	"github.com/monetakit/monetakit/planfile"
 )
 
@@ -22,7 +25,7 @@ func main() {
 	case "compile":
 		cmdCompile(os.Args[2:])
 	case "plan":
-		fmt.Println("moneta plan: TODO — compile *.pf.hcl -> IR, diff each PSP (fan-out)")
+		cmdPlan(os.Args[2:])
 	case "apply":
 		fmt.Println("moneta apply: TODO — apply plan incl. immutable-price migrations")
 	case "import":
@@ -38,10 +41,7 @@ func main() {
 
 // cmdCompile: *.pf.hcl -> IR (schema-validated) -> planfile.lock.json.
 func cmdCompile(args []string) {
-	path := "examples/Planfile"
-	if len(args) > 0 {
-		path = args[0]
-	}
+	path := planfilePath(args)
 	ir, err := planfile.Compile([]string{path})
 	if err != nil {
 		die(err)
@@ -59,6 +59,55 @@ func cmdCompile(args []string) {
 	}
 	fmt.Printf("compiled %s -> %s  (%d features, %d plans, schema-valid)\n",
 		path, lock, len(ir.Features), len(ir.Plans))
+}
+
+// cmdPlan: compile the Planfile, then diff it against each provider's live state.
+func cmdPlan(args []string) {
+	path := planfilePath(args)
+	ir, err := planfile.Compile([]string{path})
+	if err != nil {
+		die(err)
+	}
+	if err := planfile.ValidateIR(ir); err != nil {
+		die(err)
+	}
+
+	names := make([]string, 0, len(ir.Providers))
+	for n := range ir.Providers {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	fmt.Printf("planning %s across %d provider(s): %v\n\n", path, len(names), names)
+
+	for _, name := range names {
+		prov := providerFor(name)
+		if prov == nil {
+			fmt.Printf("%s: adapter not bundled — skipped\n\n", name)
+			continue
+		}
+		live, err := prov.Read()
+		if err != nil {
+			fmt.Printf("%s: read failed: %v\n\n", name, err)
+			continue
+		}
+		fmt.Println(core.Format(core.Diff(name, ir, live)))
+	}
+}
+
+func providerFor(name string) adapterkit.PaymentProvider {
+	switch name {
+	case "stripe":
+		return stripe.New()
+	default:
+		return nil
+	}
+}
+
+func planfilePath(args []string) string {
+	if len(args) > 0 {
+		return args[0]
+	}
+	return "examples/Planfile"
 }
 
 func die(err error) {
