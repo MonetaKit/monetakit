@@ -322,6 +322,10 @@ type stripePrice struct {
 	UnitAmount int               `json:"unit_amount"`
 	Active     bool              `json:"active"`
 	Metadata   map[string]string `json:"metadata"`
+	Recurring  *struct {
+		Interval      string `json:"interval"`
+		IntervalCount int    `json:"interval_count"`
+	} `json:"recurring"`
 }
 
 // Read lists Stripe products and prices and maps them into CanonicalState.
@@ -392,6 +396,25 @@ func (a *Adapter) Read() (adapterkit.CanonicalState, error) {
 						"stripe": {Status: "created", ID: &id},
 					},
 				}},
+			}
+		}
+
+		// Derive the plan's billing cycle from its first recurring price (Stripe
+		// carries the interval on the price; MonetaKit models it on the plan).
+		for _, pr := range byProduct[prod.ID] {
+			if pr.Recurring != nil {
+				count := pr.Recurring.IntervalCount
+				if count == 0 {
+					count = 1
+				}
+				plan.Billing = planfile.BillingCycle{
+					UsageType: "licensed", Anchor: "signup", Proration: "create_prorations",
+					Phases: []planfile.Phase{{
+						Kind: "recurring", Every: &planfile.Duration{Count: count, Unit: pr.Recurring.Interval},
+						Amount: pr.UnitAmount, Timing: "advance", Cycles: "infinite",
+					}},
+				}
+				break
 			}
 		}
 		state.Plans[prod.ID] = plan

@@ -4,14 +4,7 @@
 // the emitted IR JSON (never HCL).
 //
 //   - Compile:    compile.go
+//   - Decompile:  decompile.go
 //   - ValidateIR: validate.go
 //   - IR types:   ir.go
 package planfile
-
-import "errors"
-
-// Decompile renders an IR back into a *.pf.hcl Planfile. Drives `moneta import`
-// (PSP read -> IR -> Planfile).
-func Decompile(ir IR) (string, error) {
-	return "", errors.New("planfile.Decompile: not implemented")
-}

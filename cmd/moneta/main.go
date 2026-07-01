@@ -32,7 +32,7 @@ func main() {
 	case "apply":
 		cmdApply(os.Args[2:])
 	case "import":
-		fmt.Println("moneta import: TODO — read a PSP catalog, decompile to a Planfile")
+		cmdImport(os.Args[2:])
 	case "-h", "--help", "help":
 		usage()
 	default:
@@ -236,6 +236,41 @@ func dropArchives(provider string, changes []adapterkit.PlanChange) []adapterkit
 		fmt.Printf("%s: %d managed object(s) no longer in the Planfile — NOT archived (prevent-destroy). Re-run with --prune to archive.\n", provider, n)
 	}
 	return kept
+}
+
+// cmdImport: read a PSP catalog and decompile it into a Planfile.
+func cmdImport(args []string) {
+	from, out := "stripe", "Planfile.imported"
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--from":
+			if i+1 < len(args) {
+				from = args[i+1]
+				i++
+			}
+		case "--out":
+			if i+1 < len(args) {
+				out = args[i+1]
+				i++
+			}
+		}
+	}
+	prov := providerFor(from)
+	if prov == nil {
+		die(fmt.Errorf("no bundled adapter for provider %q", from))
+	}
+	live, err := prov.Read()
+	if err != nil {
+		die(err)
+	}
+	hcl, err := planfile.Decompile(core.ImportIR(live, from))
+	if err != nil {
+		die(err)
+	}
+	if err := os.WriteFile(out, []byte(hcl), 0o644); err != nil {
+		die(err)
+	}
+	fmt.Printf("imported from %s -> %s\n", from, out)
 }
 
 func providerFor(name string) adapterkit.PaymentProvider {
