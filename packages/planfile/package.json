@@ -1,0 +1,20 @@
+{
+  "name": "planfile",
+  "version": "0.0.0",
+  "description": "Planfile (JS) — canonical IR types + JSON Schema for the open pricing-as-code format. The HCL compiler lives in the Go toolchain (moneta); JS consumers (SDK, codegen) work with the emitted IR JSON this package types & validates.",
+  "keywords": ["planfile", "pricing-as-code", "ir", "schema", "types"],
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema/ir": "../../schema/ir.schema.json"
+  },
+  "homepage": "https://planfile.dev",
+  "license": "MIT",
+  "author": "linyiru <deduce@gmail.com>",
+  "publishConfig": { "access": "public" },
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1"
+  }
+}
