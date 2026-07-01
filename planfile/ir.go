@@ -62,16 +62,28 @@ func (i Interval) Valid() bool {
 }
 
 type Recurring struct {
-	Interval Interval `json:"interval"`
-	Count    int      `json:"count,omitempty"`
+	Interval  Interval `json:"interval"`
+	Count     int      `json:"count,omitempty"`
+	UsageType string   `json:"usageType,omitempty"` // metered; omitted => licensed
+	Meter     string   `json:"meter,omitempty"`     // meter/feature reference, when metered
 }
 
 type PriceVersion struct {
-	V           int                        `json:"v"`
-	Amount      int                        `json:"amount"`
-	Hash        string                     `json:"hash"`
-	Status      string                     `json:"status"` // current | retained | archived
-	ProviderIDs map[string]ProviderBinding `json:"providerIds"`
+	V             int                        `json:"v"`
+	Amount        int                        `json:"amount"`                  // smallest currency unit (per-unit integer)
+	AmountDecimal string                     `json:"amountDecimal,omitempty"` // fractional per-unit (Stripe unit_amount_decimal)
+	Tiers         []PriceTier                `json:"tiers,omitempty"`         // graduated/volume tiers (when set, Amount is unused)
+	TiersMode     string                     `json:"tiersMode,omitempty"`     // graduated | volume
+	Hash          string                     `json:"hash"`
+	Status        string                     `json:"status"` // current | retained | archived
+	ProviderIDs   map[string]ProviderBinding `json:"providerIds"`
+}
+
+// PriceTier is one graduated/volume pricing tier. UpTo is an int cap or "inf".
+type PriceTier struct {
+	UpTo          any    `json:"upTo"`
+	AmountDecimal string `json:"amountDecimal,omitempty"`
+	FlatAmount    int    `json:"flatAmount,omitempty"`
 }
 
 // ProviderBinding records a price's object on one PSP.

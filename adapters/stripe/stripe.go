@@ -316,16 +316,28 @@ type stripeProduct struct {
 }
 
 type stripePrice struct {
-	ID         string            `json:"id"`
-	Product    string            `json:"product"`
-	Currency   string            `json:"currency"`
-	UnitAmount int               `json:"unit_amount"`
-	Active     bool              `json:"active"`
-	Metadata   map[string]string `json:"metadata"`
-	Recurring  *struct {
+	ID                string            `json:"id"`
+	Product           string            `json:"product"`
+	Currency          string            `json:"currency"`
+	UnitAmount        int               `json:"unit_amount"`
+	UnitAmountDecimal string            `json:"unit_amount_decimal"`
+	BillingScheme     string            `json:"billing_scheme"`
+	TiersMode         string            `json:"tiers_mode"`
+	Tiers             []stripeTier      `json:"tiers"`
+	Active            bool              `json:"active"`
+	Metadata          map[string]string `json:"metadata"`
+	Recurring         *struct {
 		Interval      string `json:"interval"`
 		IntervalCount int    `json:"interval_count"`
+		UsageType     string `json:"usage_type"`
+		Meter         string `json:"meter"`
 	} `json:"recurring"`
+}
+
+type stripeTier struct {
+	UpTo              *int    `json:"up_to"` // null => inf (last tier)
+	UnitAmountDecimal *string `json:"unit_amount_decimal"`
+	FlatAmount        *int    `json:"flat_amount"`
 }
 
 // Read lists Stripe products and prices and maps them into CanonicalState.
@@ -342,7 +354,8 @@ func (a *Adapter) Read() (adapterkit.CanonicalState, error) {
 	if err != nil {
 		return state, err
 	}
-	prices, err := listAll(a, "/v1/prices", func(p stripePrice) string { return p.ID })
+	// expand tiers so tiered/graduated metered prices come back with their tiers.
+	prices, err := listAll(a, "/v1/prices", func(p stripePrice) string { return p.ID }, "expand[]=data.tiers")
 	if err != nil {
 		return state, err
 	}
@@ -388,24 +401,55 @@ func (a *Adapter) Read() (adapterkit.CanonicalState, error) {
 					count = 1
 				}
 				rec = &planfile.Recurring{Interval: planfile.Interval(pr.Recurring.Interval), Count: count}
+				if pr.Recurring.UsageType == "metered" {
+					rec.UsageType = "metered"
+					rec.Meter = pr.Recurring.Meter
+				}
+			}
+			ver := planfile.PriceVersion{
+				V:      1,
+				Amount: pr.UnitAmount,
+				Status: "current",
+				ProviderIDs: map[string]planfile.ProviderBinding{
+					"stripe": {Status: "created", ID: &id},
+				},
+			}
+			if pr.BillingScheme == "tiered" {
+				ver.TiersMode = pr.TiersMode
+				ver.Tiers = toPriceTiers(pr.Tiers)
+			} else if strings.Contains(pr.UnitAmountDecimal, ".") {
+				// fractional per-unit (e.g. metered $0.001) can't be an integer amount.
+				ver.Amount = 0
+				ver.AmountDecimal = pr.UnitAmountDecimal
 			}
 			p.Prices[pr.ID] = planfile.LogicalPrice{
 				Key:       fmt.Sprintf("product:%s:price:%s", prod.ID, pr.ID),
 				Currency:  pr.Currency,
 				Recurring: rec,
-				Versions: []planfile.PriceVersion{{
-					V:      1,
-					Amount: pr.UnitAmount,
-					Status: "current",
-					ProviderIDs: map[string]planfile.ProviderBinding{
-						"stripe": {Status: "created", ID: &id},
-					},
-				}},
+				Versions:  []planfile.PriceVersion{ver},
 			}
 		}
 		state.Products[prod.ID] = p
 	}
 	return state, nil
+}
+
+func toPriceTiers(ts []stripeTier) []planfile.PriceTier {
+	var out []planfile.PriceTier
+	for _, t := range ts {
+		pt := planfile.PriceTier{UpTo: "inf"}
+		if t.UpTo != nil {
+			pt.UpTo = *t.UpTo
+		}
+		if t.UnitAmountDecimal != nil {
+			pt.AmountDecimal = *t.UnitAmountDecimal
+		}
+		if t.FlatAmount != nil {
+			pt.FlatAmount = *t.FlatAmount
+		}
+		out = append(out, pt)
+	}
+	return out
 }
 
 func statusOf(active bool) string {
@@ -417,11 +461,14 @@ func statusOf(active bool) string {
 
 // listAll fetches every page of a Stripe list endpoint via cursor pagination
 // (has_more + starting_after), so accounts with >100 objects aren't truncated.
-func listAll[T any](a *Adapter, path string, idOf func(T) string) ([]T, error) {
+func listAll[T any](a *Adapter, path string, idOf func(T) string, extra ...string) ([]T, error) {
 	var all []T
 	after := ""
 	for {
 		q := path + "?limit=100"
+		for _, e := range extra {
+			q += "&" + e
+		}
 		if after != "" {
 			q += "&starting_after=" + after
 		}

@@ -297,7 +297,7 @@ interactions:
         body: ""
         form: {}
         headers: {}
-        url: https://api.stripe.com/v1/prices?limit=100
+        url: https://api.stripe.com/v1/prices?limit=100&expand[]=data.tiers
         method: GET
       response:
         proto: HTTP/2.0

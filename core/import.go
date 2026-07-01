@@ -39,13 +39,15 @@ func ImportIR(state adapterkit.CanonicalState, provider string) planfile.IR {
 				continue
 			}
 			currencies[lp.Currency] = true
+			src := lp.Versions[0]
 			np.Prices[label] = planfile.LogicalPrice{
 				Key:          fmt.Sprintf("%s:price:%s", key, label),
 				Currency:     lp.Currency,
 				TaxInclusive: lp.TaxInclusive,
 				Recurring:    lp.Recurring,
 				Versions: []planfile.PriceVersion{{
-					V: 1, Amount: lp.Versions[0].Amount, Status: "current",
+					V: 1, Amount: src.Amount, AmountDecimal: src.AmountDecimal,
+					Tiers: src.Tiers, TiersMode: src.TiersMode, Status: "current",
 					ProviderIDs: map[string]planfile.ProviderBinding{provider: {Status: "pending"}},
 				}},
 			}
@@ -62,6 +64,10 @@ func priceLabel(lp planfile.LogicalPrice) string {
 	suffix := "once"
 	if lp.Recurring != nil {
 		suffix = string(lp.Recurring.Interval)
+		if lp.Recurring.UsageType == "metered" {
+			// keep a licensed base and its metered overage as distinct labels.
+			suffix += "-metered"
+		}
 	}
 	return lp.Currency + "-" + suffix
 }

@@ -114,15 +114,23 @@ func transform(root map[string]any) (IR, error) {
 				TaxInclusive: toBool(pb["tax_inclusive"]),
 			}
 			if rec, ok := pb["recurring"].(map[string]any); ok {
-				lp.Recurring = &Recurring{Interval: Interval(toString(rec["interval"])), Count: toInt(rec["count"])}
+				lp.Recurring = &Recurring{
+					Interval:  Interval(toString(rec["interval"])),
+					Count:     toInt(rec["count"]),
+					UsageType: toString(rec["usage_type"]),
+					Meter:     toString(rec["meter"]),
+				}
 			}
 			ver := PriceVersion{
-				V:           1,
-				Amount:      amount,
-				Status:      "current",
-				ProviderIDs: bindingFor(lp.Currency, ir.Routing),
+				V:             1,
+				Amount:        amount,
+				AmountDecimal: toString(pb["amount_decimal"]),
+				Tiers:         parseTiers(pb["tiers"]),
+				TiersMode:     toString(pb["tiers_mode"]),
+				Status:        "current",
+				ProviderIDs:   bindingFor(lp.Currency, ir.Routing),
 			}
-			ver.Hash = hashOf(map[string]any{"amount": amount, "currency": lp.Currency})
+			ver.Hash = hashOf(priceHashInput(lp, ver))
 			lp.Versions = []PriceVersion{ver}
 			p.Prices[label] = lp
 		}
@@ -137,6 +145,44 @@ func transform(root map[string]any) (IR, error) {
 	}
 
 	return ir, nil
+}
+
+func parseTiers(v any) []PriceTier {
+	arr, ok := v.([]any)
+	if !ok {
+		return nil
+	}
+	var out []PriceTier
+	for _, e := range arr {
+		m := asMap(e)
+		t := PriceTier{AmountDecimal: toString(m["amount_decimal"]), FlatAmount: toInt(m["flat_amount"])}
+		if s, ok := m["up_to"].(string); ok {
+			t.UpTo = s
+		} else {
+			t.UpTo = toInt(m["up_to"])
+		}
+		out = append(out, t)
+	}
+	return out
+}
+
+// priceHashInput hashes only the fields that are present, so licensed per-unit
+// prices keep their historical {amount, currency} hash and metered/tiered fields
+// don't perturb it.
+func priceHashInput(lp LogicalPrice, ver PriceVersion) map[string]any {
+	h := map[string]any{"amount": ver.Amount, "currency": lp.Currency}
+	if ver.AmountDecimal != "" {
+		h["amountDecimal"] = ver.AmountDecimal
+	}
+	if len(ver.Tiers) > 0 {
+		h["tiers"] = ver.Tiers
+		h["tiersMode"] = ver.TiersMode
+	}
+	if lp.Recurring != nil && lp.Recurring.UsageType == "metered" {
+		h["usageType"] = "metered"
+		h["meter"] = lp.Recurring.Meter
+	}
+	return h
 }
 
 // bindingFor resolves the PSP for a price's currency and returns a pending binding.

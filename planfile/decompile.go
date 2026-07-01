@@ -31,17 +31,28 @@ func Decompile(ir IR) (string, error) {
 		}
 		for _, label := range sortedKeys(p.Prices) {
 			lp := p.Prices[label]
-			amount := lp.Versions[len(lp.Versions)-1].Amount
-			fmt.Fprintf(&b, "\n  price %q {\n    amount   = %d\n    currency = %q\n", label, amount, lp.Currency)
+			ver := lp.Versions[len(lp.Versions)-1]
+			fmt.Fprintf(&b, "\n  price %q {\n    currency = %q\n", label, lp.Currency)
+			if len(ver.Tiers) == 0 {
+				if ver.AmountDecimal != "" {
+					fmt.Fprintf(&b, "    amount_decimal = %q\n", ver.AmountDecimal)
+				} else {
+					fmt.Fprintf(&b, "    amount   = %d\n", ver.Amount)
+				}
+			}
 			if lp.TaxInclusive {
 				b.WriteString("    tax_inclusive = true\n")
 			}
 			if lp.Recurring != nil {
-				if lp.Recurring.Count > 1 {
-					fmt.Fprintf(&b, "    recurring = { interval = %q, count = %d }\n", lp.Recurring.Interval, lp.Recurring.Count)
-				} else {
-					fmt.Fprintf(&b, "    recurring = { interval = %q }\n", lp.Recurring.Interval)
+				fmt.Fprintf(&b, "    recurring = { %s }\n", recurringExpr(lp.Recurring))
+			}
+			if len(ver.Tiers) > 0 {
+				fmt.Fprintf(&b, "    tiers_mode = %q\n", ver.TiersMode)
+				b.WriteString("    tiers = [\n")
+				for _, t := range ver.Tiers {
+					fmt.Fprintf(&b, "      %s,\n", tierExpr(t))
 				}
+				b.WriteString("    ]\n")
 			}
 			b.WriteString("  }\n")
 		}
@@ -58,6 +69,42 @@ func Decompile(ir IR) (string, error) {
 		fmt.Fprintf(&b, "provider %q {\n  mode = %q\n}\n\n", name, ir.Providers[name].Mode)
 	}
 	return b.String(), nil
+}
+
+func recurringExpr(r *Recurring) string {
+	parts := []string{fmt.Sprintf("interval = %q", string(r.Interval))}
+	if r.Count > 1 {
+		parts = append(parts, fmt.Sprintf("count = %d", r.Count))
+	}
+	if r.UsageType != "" {
+		parts = append(parts, fmt.Sprintf("usage_type = %q", r.UsageType))
+	}
+	if r.Meter != "" {
+		parts = append(parts, fmt.Sprintf("meter = %q", r.Meter))
+	}
+	return strings.Join(parts, ", ")
+}
+
+func tierExpr(t PriceTier) string {
+	var up string
+	switch v := t.UpTo.(type) {
+	case string:
+		up = fmt.Sprintf("up_to = %q", v)
+	case int:
+		up = fmt.Sprintf("up_to = %d", v)
+	case float64:
+		up = fmt.Sprintf("up_to = %d", int(v))
+	default:
+		up = `up_to = "inf"`
+	}
+	parts := []string{up}
+	if t.AmountDecimal != "" {
+		parts = append(parts, fmt.Sprintf("amount_decimal = %q", t.AmountDecimal))
+	}
+	if t.FlatAmount > 0 {
+		parts = append(parts, fmt.Sprintf("flat_amount = %d", t.FlatAmount))
+	}
+	return "{ " + strings.Join(parts, ", ") + " }"
 }
 
 // emitValue renders a pass-through IR value (entitlements) as an HCL expression,

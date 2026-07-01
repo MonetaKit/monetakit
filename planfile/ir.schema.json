@@ -146,7 +146,20 @@
       "additionalProperties": false,
       "properties": {
         "interval": { "enum": ["day", "week", "month", "year"] },
-        "count": { "type": "integer", "minimum": 1, "default": 1 }
+        "count": { "type": "integer", "minimum": 1, "default": 1 },
+        "usageType": { "enum": ["licensed", "metered"], "description": "omitted => licensed" },
+        "meter": { "type": "string", "description": "meter/feature reference; required for metered prices" }
+      }
+    },
+
+    "PriceTier": {
+      "type": "object",
+      "required": ["upTo"],
+      "additionalProperties": false,
+      "properties": {
+        "upTo": { "oneOf": [{ "type": "integer", "minimum": 1 }, { "const": "inf" }] },
+        "amountDecimal": { "type": "string" },
+        "flatAmount": { "type": "integer", "minimum": 0 }
       }
     },
 
@@ -156,7 +169,10 @@
       "additionalProperties": false,
       "properties": {
         "v": { "type": "integer", "minimum": 1 },
-        "amount": { "type": "integer", "minimum": 0, "description": "smallest currency unit" },
+        "amount": { "type": "integer", "minimum": 0, "description": "smallest currency unit (per-unit integer)" },
+        "amountDecimal": { "type": "string", "description": "fractional per-unit price (Stripe unit_amount_decimal)" },
+        "tiers": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/PriceTier" } },
+        "tiersMode": { "enum": ["graduated", "volume"] },
         "hash": { "$ref": "#/$defs/Hash" },
         "status": {
           "enum": ["current", "retained", "archived"],
