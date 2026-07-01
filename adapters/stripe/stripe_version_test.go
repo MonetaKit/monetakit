@@ -37,22 +37,19 @@ func TestApply_newVersion(t *testing.T) {
 	defer srv.Close()
 
 	ir := planfile.IR{
-		Routing: map[string]string{"US": "stripe"},
-		Plans: map[string]planfile.Plan{
+		Routing: map[string]string{"usd": "stripe"},
+		Products: map[string]planfile.Product{
 			"pro": {
-				Key: "plan:pro", Hash: "h_pro",
-				Billing: planfile.BillingCycle{Phases: []planfile.Phase{
-					{Kind: "recurring", Every: &planfile.Duration{Count: 1, Unit: "month"}, Amount: 2500, Timing: "advance", Cycles: "infinite"},
-				}},
+				Key: "product:pro", Hash: "h_pro",
 				Prices: map[string]planfile.LogicalPrice{
-					"US": {Key: "plan:pro:price:US", Currency: "usd", Versions: []planfile.PriceVersion{{V: 1, Amount: 2500, Hash: "h_us_v2"}}},
+					"US": {Key: "product:pro:price:US", Currency: "usd", Recurring: &planfile.Recurring{Interval: "month"}, Versions: []planfile.PriceVersion{{V: 1, Amount: 2500, Hash: "h_us_v2"}}},
 				},
 			},
 		},
 	}
 	live := adapterkit.CanonicalState{Managed: map[string]adapterkit.ManagedRef{
-		"plan:pro":          {ID: "prod_x", Hash: "h_pro", Version: 0},      // matches -> noop
-		"plan:pro:price:US": {ID: "price_old", Hash: "h_us_v1", Version: 1}, // changed -> new_version
+		"product:pro":          {ID: "prod_x", Hash: "h_pro", Version: 0},      // matches -> noop
+		"product:pro:price:US": {ID: "price_old", Hash: "h_us_v1", Version: 1}, // changed -> new_version
 	}}
 
 	res, err := New(WithBaseURL(srv.URL), WithAPIKey("x")).Apply(ir, live, core.Diff("stripe", ir, live))

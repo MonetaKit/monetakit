@@ -44,19 +44,19 @@ export function checkFeature(entitlements: Entitlements, usage: Usage, feature: 
   return { allowed: false, remaining: 0, reason: "limit reached" };
 }
 
-/** Minimal shape of the compiled IR this SDK reads (plans -> entitlements). */
+/** Minimal shape of the compiled Planfile this SDK reads (products -> entitlements). */
 export interface IRLite {
-  plans: Record<string, { entitlements: Entitlements }>;
+  products: Record<string, { entitlements: Entitlements }>;
 }
 
 export interface Customer {
-  plan: string;
+  product: string;
   usage?: Usage;
 }
 
-/** check resolves the customer's plan from the IR, then delegates to checkFeature. */
+/** check resolves the customer's product from the compiled Planfile, then delegates to checkFeature. */
 export function check(ir: IRLite, customer: Customer, feature: string): CheckResult {
-  const plan = ir.plans[customer.plan];
-  if (!plan) return { allowed: false, reason: "unknown plan" };
-  return checkFeature(plan.entitlements, customer.usage ?? {}, feature);
+  const product = ir.products[customer.product];
+  if (!product) return { allowed: false, reason: "unknown product" };
+  return checkFeature(product.entitlements, customer.usage ?? {}, feature);
 }

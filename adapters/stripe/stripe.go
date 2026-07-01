@@ -93,28 +93,28 @@ func (a *Adapter) Apply(desired planfile.IR, live adapterkit.CanonicalState, pla
 		if isPriceKey(c.Key) {
 			continue
 		}
-		pl := findPlan(desired, c.Key)
-		if pl == nil {
+		prod := findProduct(desired, c.Key)
+		if prod == nil {
 			continue
 		}
 		switch c.Type {
 		case "create":
-			id, err := a.createProduct(pl.Key, pl.DisplayName, pl.Hash)
+			id, err := a.createProduct(prod.Key, prod.DisplayName, prod.Hash)
 			if err != nil {
 				return res, err
 			}
-			product[pl.Key] = id
-			res.ProviderIDs[pl.Key] = id
+			product[prod.Key] = id
+			res.ProviderIDs[prod.Key] = id
 			res.Applied = append(res.Applied, c)
 		case "update":
 			id := live.Managed[c.Key].ID
 			if id == "" {
 				continue
 			}
-			if err := a.updateProduct(id, pl.Key, pl.Hash); err != nil {
+			if err := a.updateProduct(id, prod.Key, prod.Hash); err != nil {
 				return res, err
 			}
-			res.ProviderIDs[pl.Key] = id
+			res.ProviderIDs[prod.Key] = id
 			res.Applied = append(res.Applied, c)
 		}
 	}
@@ -124,17 +124,13 @@ func (a *Adapter) Apply(desired planfile.IR, live adapterkit.CanonicalState, pla
 		if !isPriceKey(c.Key) || (c.Type != "create" && c.Type != "new_version") {
 			continue
 		}
-		pl, lp := findPrice(desired, c.Key)
-		if pl == nil {
+		prod, lp := findPrice(desired, c.Key)
+		if prod == nil {
 			continue
 		}
-		prodID := product[pl.Key]
+		prodID := product[prod.Key]
 		if prodID == "" {
 			continue // product neither managed nor created — cannot attach a price
-		}
-		interval, count, ok := recurringOf(*pl)
-		if !ok {
-			continue
 		}
 		ver := lp.Versions[len(lp.Versions)-1]
 		old, hadOld := live.Managed[c.Key]
@@ -145,7 +141,7 @@ func (a *Adapter) Apply(desired planfile.IR, live adapterkit.CanonicalState, pla
 				version = 2
 			}
 		}
-		id, err := a.createPrice(prodID, lp.Key, ver.Amount, lp.Currency, interval, count, version, ver.Hash)
+		id, err := a.createPrice(prodID, lp.Key, ver.Amount, lp.Currency, lp.Recurring, version, ver.Hash)
 		if err != nil {
 			return res, err
 		}
@@ -207,14 +203,18 @@ func (a *Adapter) updateProduct(id, key, hash string) error {
 	return a.post("/v1/products/"+id, form, &p)
 }
 
-func (a *Adapter) createPrice(productID, key string, amount int, currency, interval string, count, version int, hash string) (string, error) {
+// createPrice creates a subscription price when recurring != nil, otherwise a
+// one-time price.
+func (a *Adapter) createPrice(productID, key string, amount int, currency string, recurring *planfile.Recurring, version int, hash string) (string, error) {
 	form := url.Values{}
 	form.Set("product", productID)
 	form.Set("currency", currency)
 	form.Set("unit_amount", strconv.Itoa(amount))
-	form.Set("recurring[interval]", interval)
-	if count > 1 {
-		form.Set("recurring[interval_count]", strconv.Itoa(count))
+	if recurring != nil {
+		form.Set("recurring[interval]", recurring.Interval)
+		if recurring.Count > 1 {
+			form.Set("recurring[interval_count]", strconv.Itoa(recurring.Count))
+		}
 	}
 	pacMeta(form, key, hash, version)
 	var pr stripePrice
@@ -274,8 +274,8 @@ func (a *Adapter) post(path string, form url.Values, out any) error {
 
 func isPriceKey(key string) bool { return strings.Contains(key, ":price:") }
 
-func findPlan(ir planfile.IR, key string) *planfile.Plan {
-	for _, p := range ir.Plans {
+func findProduct(ir planfile.IR, key string) *planfile.Product {
+	for _, p := range ir.Products {
 		if p.Key == key {
 			pp := p
 			return &pp
@@ -284,8 +284,8 @@ func findPlan(ir planfile.IR, key string) *planfile.Plan {
 	return nil
 }
 
-func findPrice(ir planfile.IR, key string) (*planfile.Plan, *planfile.LogicalPrice) {
-	for _, p := range ir.Plans {
+func findPrice(ir planfile.IR, key string) (*planfile.Product, *planfile.LogicalPrice) {
+	for _, p := range ir.Products {
 		for _, lp := range p.Prices {
 			if lp.Key == key {
 				pp, ll := p, lp
@@ -294,16 +294,6 @@ func findPrice(ir planfile.IR, key string) (*planfile.Plan, *planfile.LogicalPri
 		}
 	}
 	return nil, nil
-}
-
-// recurringOf returns the interval + count of a plan's recurring billing phase.
-func recurringOf(p planfile.Plan) (string, int, bool) {
-	for _, ph := range p.Billing.Phases {
-		if ph.Kind == "recurring" && ph.Every != nil {
-			return ph.Every.Unit, ph.Every.Count, true
-		}
-	}
-	return "", 0, false
 }
 
 // --- Read: live Stripe catalog -> CanonicalState (drives `moneta import` / drift) ---
@@ -333,7 +323,7 @@ type stripePrice struct {
 // will map currency->region via config later.
 func (a *Adapter) Read() (adapterkit.CanonicalState, error) {
 	state := adapterkit.CanonicalState{
-		Plans:    map[string]planfile.Plan{},
+		Products: map[string]planfile.Product{},
 		Features: map[string]planfile.Feature{},
 		Managed:  map[string]adapterkit.ManagedRef{},
 	}
@@ -369,8 +359,8 @@ func (a *Adapter) Read() (adapterkit.CanonicalState, error) {
 	}
 
 	for _, prod := range products {
-		plan := planfile.Plan{
-			Key:         "plan:" + prod.ID,
+		p := planfile.Product{
+			Key:         "product:" + prod.ID,
 			DisplayName: prod.Name,
 			Status:      statusOf(prod.Active),
 			ManagedBy:   "provider",
@@ -381,9 +371,18 @@ func (a *Adapter) Read() (adapterkit.CanonicalState, error) {
 		// a unique key. Desired<->live matching happens via providerIds anyway.
 		for _, pr := range byProduct[prod.ID] {
 			id := pr.ID
-			plan.Prices[pr.ID] = planfile.LogicalPrice{
-				Key:      fmt.Sprintf("plan:%s:price:%s", prod.ID, pr.ID),
-				Currency: pr.Currency,
+			var rec *planfile.Recurring
+			if pr.Recurring != nil {
+				count := pr.Recurring.IntervalCount
+				if count == 0 {
+					count = 1
+				}
+				rec = &planfile.Recurring{Interval: pr.Recurring.Interval, Count: count}
+			}
+			p.Prices[pr.ID] = planfile.LogicalPrice{
+				Key:       fmt.Sprintf("product:%s:price:%s", prod.ID, pr.ID),
+				Currency:  pr.Currency,
+				Recurring: rec,
 				Versions: []planfile.PriceVersion{{
 					V:      1,
 					Amount: pr.UnitAmount,
@@ -394,26 +393,7 @@ func (a *Adapter) Read() (adapterkit.CanonicalState, error) {
 				}},
 			}
 		}
-
-		// Derive the plan's billing cycle from its first recurring price (Stripe
-		// carries the interval on the price; MonetaKit models it on the plan).
-		for _, pr := range byProduct[prod.ID] {
-			if pr.Recurring != nil {
-				count := pr.Recurring.IntervalCount
-				if count == 0 {
-					count = 1
-				}
-				plan.Billing = planfile.BillingCycle{
-					UsageType: "licensed", Anchor: "signup", Proration: "create_prorations",
-					Phases: []planfile.Phase{{
-						Kind: "recurring", Every: &planfile.Duration{Count: count, Unit: pr.Recurring.Interval},
-						Amount: pr.UnitAmount, Timing: "advance", Cycles: "infinite",
-					}},
-				}
-				break
-			}
-		}
-		state.Plans[prod.ID] = plan
+		state.Products[prod.ID] = p
 	}
 	return state, nil
 }

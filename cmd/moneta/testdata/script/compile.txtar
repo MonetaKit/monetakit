@@ -3,7 +3,7 @@ exec moneta compile Planfile
 stdout 'schema-valid'
 exists planfile.lock.json
 grep '"version": 1' planfile.lock.json
-grep 'plan:pro' planfile.lock.json
+grep 'product:pro' planfile.lock.json
 
 # no args prints usage
 exec moneta
@@ -18,7 +18,7 @@ feature "seats" {
   type = "seat"
 }
 
-plan "pro" {
+product "pro" {
   name       = "Pro"
   managed_by = "self"
 
@@ -26,20 +26,15 @@ plan "pro" {
     seats = 5
   }
 
-  price "US" {
-    amount   = 2000
-    currency = "usd"
-  }
-
-  billing {
-    phases = [
-      { kind = "recurring", every = { count = 1, unit = "month" }, timing = "advance", amount = 2000 },
-    ]
+  price "monthly" {
+    amount    = 2000
+    currency  = "usd"
+    recurring = { interval = "month" }
   }
 }
 
 routing {
-  US = "stripe"
+  usd = "stripe"
 }
 
 provider "stripe" {

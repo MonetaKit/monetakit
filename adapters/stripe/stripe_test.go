@@ -19,7 +19,7 @@ const pricesJSON = `{"object":"list","data":[
   {"id":"price_basic_usd","product":"prod_basic","currency":"usd","unit_amount":0,"active":true}
 ]}`
 
-func hasAmount(p planfile.Plan, amount int) bool {
+func hasAmount(p planfile.Product, amount int) bool {
 	for _, lp := range p.Prices {
 		if lp.Versions[0].Amount == amount {
 			return true
@@ -28,7 +28,7 @@ func hasAmount(p planfile.Plan, amount int) bool {
 	return false
 }
 
-func hasStripeID(p planfile.Plan, id string) bool {
+func hasStripeID(p planfile.Product, id string) bool {
 	for _, lp := range p.Prices {
 		if b := lp.Versions[0].ProviderIDs["stripe"]; b.ID != nil && *b.ID == id {
 			return true
@@ -37,7 +37,7 @@ func hasStripeID(p planfile.Plan, id string) bool {
 	return false
 }
 
-func findByName(state map[string]planfile.Plan, name string) *planfile.Plan {
+func findByName(state map[string]planfile.Product, name string) *planfile.Product {
 	for _, p := range state {
 		if p.DisplayName == name {
 			pp := p
@@ -53,12 +53,12 @@ func assertRead(t *testing.T, a *Adapter) {
 	if err != nil {
 		t.Fatalf("Read: %v", err)
 	}
-	if len(state.Plans) != 2 {
-		t.Fatalf("plans: want 2, got %d", len(state.Plans))
+	if len(state.Products) != 2 {
+		t.Fatalf("plans: want 2, got %d", len(state.Products))
 	}
-	pro, ok := state.Plans["prod_pro"]
+	pro, ok := state.Products["prod_pro"]
 	if !ok {
-		t.Fatalf("missing prod_pro; got keys %v", state.Plans)
+		t.Fatalf("missing prod_pro; got keys %v", state.Products)
 	}
 	if pro.DisplayName != "Professional" {
 		t.Errorf("name: got %q", pro.DisplayName)

@@ -6,9 +6,9 @@ package planfile
 type IR struct {
 	Version   int                 `json:"version"`
 	Features  map[string]Feature  `json:"features"`
-	Plans     map[string]Plan     `json:"plans"`
-	Routing   map[string]string   `json:"routing"`   // region -> provider name
-	Providers map[string]Provider `json:"providers"` // provider name -> config
+	Products  map[string]Product  `json:"products"`
+	Routing   map[string]string   `json:"routing"` // currency -> provider name
+	Providers map[string]Provider `json:"providers"`
 }
 
 type Feature struct {
@@ -19,62 +19,48 @@ type Feature struct {
 	Unit        string `json:"unit,omitempty"`        // meter only
 }
 
-type Plan struct {
+type Product struct {
 	Key          string                  `json:"key"`
 	Hash         string                  `json:"hash"`
 	DisplayName  string                  `json:"displayName"`
 	Status       string                  `json:"status"`    // active | archived | deprecated
 	ManagedBy    string                  `json:"managedBy"` // self | provider
 	Entitlements map[string]any          `json:"entitlements"`
-	Billing      BillingCycle            `json:"billing"`
-	Prices       map[string]LogicalPrice `json:"prices"` // region -> logical price
+	Prices       map[string]LogicalPrice `json:"prices"` // price label -> logical price
 }
 
-type BillingCycle struct {
-	UsageType string  `json:"usageType"` // licensed | metered
-	Anchor    string  `json:"anchor"`    // signup | first_of_month
-	Proration string  `json:"proration"` // create_prorations | none
-	Phases    []Phase `json:"phases"`
-}
-
-// Phase is a union of trial | recurring (discriminated by Kind).
-type Phase struct {
-	Kind     string    `json:"kind"`               // trial | recurring
-	Duration *Duration `json:"duration,omitempty"` // trial
-	Every    *Duration `json:"every,omitempty"`    // recurring
-	Amount   int       `json:"amount"`
-	Timing   string    `json:"timing,omitempty"` // advance | arrears (recurring)
-	Cycles   any       `json:"cycles,omitempty"` // int | "infinite" (recurring)
-}
-
-type Duration struct {
-	Count int    `json:"count"`
-	Unit  string `json:"unit"` // day | week | month | year
-}
-
+// LogicalPrice is a product's price for one currency. A nil Recurring means a
+// one-time price; otherwise it is a subscription price. Amounts live on the
+// immutable version chain.
 type LogicalPrice struct {
 	Key          string         `json:"key"`
 	Currency     string         `json:"currency"`
 	TaxInclusive bool           `json:"taxInclusive"`
-	Versions     []PriceVersion `json:"versions"` // immutable version chain (= change history)
+	Recurring    *Recurring     `json:"recurring,omitempty"`
+	Versions     []PriceVersion `json:"versions"`
+}
+
+type Recurring struct {
+	Interval string `json:"interval"` // day | week | month | year
+	Count    int    `json:"count,omitempty"`
 }
 
 type PriceVersion struct {
 	V           int                        `json:"v"`
 	Amount      int                        `json:"amount"`
 	Hash        string                     `json:"hash"`
-	Status      string                     `json:"status"`      // current | retained | archived
-	ProviderIDs map[string]ProviderBinding `json:"providerIds"` // provider name -> binding
+	Status      string                     `json:"status"` // current | retained | archived
+	ProviderIDs map[string]ProviderBinding `json:"providerIds"`
 }
 
 // ProviderBinding records a price's object on one PSP.
 // created=has id; pending=native catalog awaiting apply; unmanaged=PSP has no catalog.
 type ProviderBinding struct {
-	Status string  `json:"status"` // created | pending | unmanaged
-	ID     *string `json:"id"`     // string when created; nil otherwise
+	Status string  `json:"status"`
+	ID     *string `json:"id"`
 }
 
 type Provider struct {
-	Mode    string `json:"mode"` // test | live
+	Mode    string `json:"mode"`
 	Account string `json:"account,omitempty"`
 }

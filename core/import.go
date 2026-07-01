@@ -9,60 +9,61 @@ import (
 )
 
 // ImportIR turns a provider's live catalog into an IR suitable for Decompile ->
-// Planfile. Plans are keyed by a slug of their display name; prices are grouped
-// by currency into regions (first price per currency wins — monthly/annual
-// collapse, a known best-effort limitation of import). Entitlements are empty
-// (PSPs don't carry them); hashes are left blank (a subsequent compile fills them).
+// Planfile. Products are keyed by a slug of their display name; prices are
+// relabeled by currency + interval (best-effort). Entitlements are empty (PSPs
+// don't carry them); hashes are left blank (a subsequent compile fills them).
 func ImportIR(state adapterkit.CanonicalState, provider string) planfile.IR {
 	ir := planfile.IR{
 		Version:   1,
 		Features:  map[string]planfile.Feature{},
-		Plans:     map[string]planfile.Plan{},
+		Products:  map[string]planfile.Product{},
 		Routing:   map[string]string{},
 		Providers: map[string]planfile.Provider{provider: {Mode: "test"}},
 	}
-	regions := map[string]bool{}
+	currencies := map[string]bool{}
 
-	for _, sp := range state.Plans {
+	for _, sp := range state.Products {
 		name := slugKey(sp.DisplayName)
-		key := "plan:" + name
-		np := planfile.Plan{
+		key := "product:" + name
+		np := planfile.Product{
 			Key:          key,
 			DisplayName:  sp.DisplayName,
 			Status:       "active",
 			ManagedBy:    "provider",
 			Entitlements: map[string]any{},
-			Billing:      sp.Billing,
 			Prices:       map[string]planfile.LogicalPrice{},
 		}
 		for _, lp := range sp.Prices {
-			region := strings.ToUpper(lp.Currency)
-			if _, dup := np.Prices[region]; dup {
+			label := priceLabel(lp)
+			if _, dup := np.Prices[label]; dup {
 				continue
 			}
-			regions[region] = true
-			np.Prices[region] = planfile.LogicalPrice{
-				Key:          fmt.Sprintf("%s:price:%s", key, region),
+			currencies[lp.Currency] = true
+			np.Prices[label] = planfile.LogicalPrice{
+				Key:          fmt.Sprintf("%s:price:%s", key, label),
 				Currency:     lp.Currency,
 				TaxInclusive: lp.TaxInclusive,
+				Recurring:    lp.Recurring,
 				Versions: []planfile.PriceVersion{{
 					V: 1, Amount: lp.Versions[0].Amount, Status: "current",
 					ProviderIDs: map[string]planfile.ProviderBinding{provider: {Status: "pending"}},
 				}},
 			}
 		}
-		if len(np.Billing.Phases) == 0 {
-			np.Billing = planfile.BillingCycle{
-				UsageType: "licensed", Anchor: "signup", Proration: "create_prorations",
-				Phases: []planfile.Phase{{Kind: "recurring", Every: &planfile.Duration{Count: 1, Unit: "month"}, Timing: "advance", Cycles: "infinite"}},
-			}
-		}
-		ir.Plans[name] = np
+		ir.Products[name] = np
 	}
-	for r := range regions {
-		ir.Routing[r] = provider
+	for c := range currencies {
+		ir.Routing[c] = provider
 	}
 	return ir
+}
+
+func priceLabel(lp planfile.LogicalPrice) string {
+	suffix := "once"
+	if lp.Recurring != nil {
+		suffix = lp.Recurring.Interval
+	}
+	return lp.Currency + "-" + suffix
 }
 
 func slugKey(s string) string {
@@ -82,7 +83,7 @@ func slugKey(s string) string {
 	}
 	res := strings.TrimRight(string(out), "-")
 	if res == "" {
-		return "plan"
+		return "product"
 	}
 	return res
 }

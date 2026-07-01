@@ -15,8 +15,8 @@ func TestCompileExample(t *testing.T) {
 	if err != nil {
 		t.Fatalf("compile: %v", err)
 	}
-	if got := len(ir.Plans); got != 3 {
-		t.Fatalf("plans: want 3, got %d", got)
+	if got := len(ir.Products); got != 4 {
+		t.Fatalf("products: want 4, got %d", got)
 	}
 	if got := len(ir.Features); got != 3 {
 		t.Fatalf("features: want 3, got %d", got)
@@ -74,10 +74,10 @@ func TestProviderBindingsPending(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v := ir.Plans["pro"].Prices["BR"].Versions[0]
+	v := ir.Products["pro"].Prices["monthly-br"].Versions[0]
 	b, ok := v.ProviderIDs["paypal"]
 	if !ok {
-		t.Fatalf("pro/BR should bind paypal (routing), got %v", v.ProviderIDs)
+		t.Fatalf("pro/monthly-br (brl) should bind paypal (routing), got %v", v.ProviderIDs)
 	}
 	if b.Status != "pending" || b.ID != nil {
 		t.Errorf("want {pending,nil}, got {%s,%v}", b.Status, b.ID)

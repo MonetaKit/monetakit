@@ -21,38 +21,24 @@ func (fakeProvider) Apply(planfile.IR, CanonicalState, Plan) (ApplyResult, error
 	return ApplyResult{}, nil
 }
 
-func meteredPlan() planfile.Plan {
-	return planfile.Plan{
-		Billing: planfile.BillingCycle{UsageType: "metered", Phases: []planfile.Phase{{Kind: "recurring"}}},
-	}
-}
-
-func multiPhasePlan() planfile.Plan {
-	return planfile.Plan{
-		Billing: planfile.BillingCycle{UsageType: "licensed", Phases: []planfile.Phase{{Kind: "trial"}, {Kind: "recurring"}}},
-	}
+func product(managedBy string) planfile.Product {
+	return planfile.Product{ManagedBy: managedBy}
 }
 
 func TestNegotiate(t *testing.T) {
 	tests := []struct {
 		name    string
-		plan    planfile.Plan
+		product planfile.Product
 		caps    Capabilities
 		wantLen int
 	}{
-		{"metered unsupported", meteredPlan(), Capabilities{UsageMetering: false, MultiPhase: true}, 1},
-		{"metered supported", meteredPlan(), Capabilities{UsageMetering: true, MultiPhase: true}, 0},
-		{"multiphase unsupported", multiPhasePlan(), Capabilities{UsageMetering: true, MultiPhase: false}, 1},
-		{"delegated on pure gateway", func() planfile.Plan {
-			p := multiPhasePlan()
-			p.ManagedBy = "provider"
-			return p
-		}(), Capabilities{UsageMetering: true, MultiPhase: true, RecurringEngine: "none"}, 1},
-		{"all supported", multiPhasePlan(), Capabilities{UsageMetering: true, MultiPhase: true, RecurringEngine: "native"}, 0},
+		{"self-managed ok", product("self"), Capabilities{RecurringEngine: "native"}, 0},
+		{"provider with a native engine ok", product("provider"), Capabilities{RecurringEngine: "native"}, 0},
+		{"provider on a pure gateway", product("provider"), Capabilities{RecurringEngine: "none"}, 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ir := planfile.IR{Plans: map[string]planfile.Plan{"p": tt.plan}}
+			ir := planfile.IR{Products: map[string]planfile.Product{"p": tt.product}}
 			got := Negotiate(ir, fakeProvider{caps: tt.caps})
 			if len(got) != tt.wantLen {
 				t.Errorf("problems = %d %v, want %d", len(got), got, tt.wantLen)

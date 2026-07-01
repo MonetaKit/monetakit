@@ -39,16 +39,16 @@ func TestPlan_endToEnd(t *testing.T) {
 		byType[c.Type] = append(byType[c.Type], c.Key)
 	}
 
-	// The recorded catalog has an old product tagged pac.key=plan:pro (managed),
-	// so plan:pro is matched (update — no recorded hash), while plan:free and
-	// plan:enterprise are creates.
-	if !contains(byType["update"], "plan:pro") {
-		t.Errorf("plan:pro should be an update (managed match); changes=%v", byType)
+	// The recorded catalog has an old product tagged pac.key=product:pro (managed),
+	// so product:pro is matched (update — no recorded hash), while product:free and
+	// product:enterprise are creates.
+	if !contains(byType["update"], "product:pro") {
+		t.Errorf("product:pro should be an update (managed match); changes=%v", byType)
 	}
-	if contains(byType["create"], "plan:pro") {
-		t.Errorf("plan:pro must not be a create (it is managed)")
+	if contains(byType["create"], "product:pro") {
+		t.Errorf("product:pro must not be a create (it is managed)")
 	}
-	for _, k := range []string{"plan:free", "plan:enterprise"} {
+	for _, k := range []string{"product:free", "product:enterprise"} {
 		if !contains(byType["create"], k) {
 			t.Errorf("%s should be a create; creates=%v", k, byType["create"])
 		}

@@ -6,8 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"regexp"
-	"strconv"
 
 	"github.com/tmccombs/hcl2json/convert"
 )
@@ -65,14 +63,14 @@ func transform(root map[string]any) (IR, error) {
 	ir := IR{
 		Version:   1,
 		Features:  map[string]Feature{},
-		Plans:     map[string]Plan{},
+		Products:  map[string]Product{},
 		Routing:   map[string]string{},
 		Providers: map[string]Provider{},
 	}
 
-	// routing first (needed to resolve providerIds)
-	for region, prov := range firstBody(root["routing"]) {
-		ir.Routing[region] = toString(prov)
+	// routing first (needed to resolve providerIds); keyed by currency.
+	for currency, prov := range firstBody(root["routing"]) {
+		ir.Routing[currency] = toString(prov)
 	}
 
 	for name, v := range asMap(root["feature"]) {
@@ -92,100 +90,60 @@ func transform(root map[string]any) (IR, error) {
 		ir.Providers[name] = Provider{Mode: toString(b["mode"]), Account: toString(b["account"])}
 	}
 
-	for planKey, v := range asMap(root["plan"]) {
+	for productKey, v := range asMap(root["product"]) {
 		b := firstBody(v)
 		ent, _ := fixKeys(b["entitlements"]).(map[string]any)
 		if ent == nil {
 			ent = map[string]any{}
 		}
-		p := Plan{
-			Key:          "plan:" + planKey,
+		p := Product{
+			Key:          "product:" + productKey,
 			DisplayName:  toString(b["name"]),
 			Status:       "active",
 			ManagedBy:    defStr(toString(b["managed_by"]), "self"),
 			Entitlements: ent,
 			Prices:       map[string]LogicalPrice{},
 		}
-		bc, err := transformBilling(b["billing"])
-		if err != nil {
-			return IR{}, fmt.Errorf("plan %s: %w", planKey, err)
-		}
-		p.Billing = bc
 
-		for region, pv := range asMap(b["price"]) {
+		for label, pv := range asMap(b["price"]) {
 			pb := firstBody(pv)
 			amount := toInt(pb["amount"])
 			lp := LogicalPrice{
-				Key:          fmt.Sprintf("plan:%s:price:%s", planKey, region),
+				Key:          fmt.Sprintf("product:%s:price:%s", productKey, label),
 				Currency:     toString(pb["currency"]),
 				TaxInclusive: toBool(pb["tax_inclusive"]),
+			}
+			if rec, ok := pb["recurring"].(map[string]any); ok {
+				lp.Recurring = &Recurring{Interval: toString(rec["interval"]), Count: toInt(rec["count"])}
 			}
 			ver := PriceVersion{
 				V:           1,
 				Amount:      amount,
 				Status:      "current",
-				ProviderIDs: bindingFor(region, ir.Routing),
+				ProviderIDs: bindingFor(lp.Currency, ir.Routing),
 			}
 			ver.Hash = hashOf(map[string]any{"amount": amount, "currency": lp.Currency})
 			lp.Versions = []PriceVersion{ver}
-			p.Prices[region] = lp
+			p.Prices[label] = lp
 		}
 
 		p.Hash = hashOf(map[string]any{
 			"displayName":  p.DisplayName,
 			"managedBy":    p.ManagedBy,
 			"entitlements": p.Entitlements,
-			"billing":      p.Billing,
 			"prices":       p.Prices,
 		})
-		ir.Plans[planKey] = p
+		ir.Products[productKey] = p
 	}
 
 	return ir, nil
 }
 
-func transformBilling(v any) (BillingCycle, error) {
-	bc := BillingCycle{UsageType: "licensed", Anchor: "signup", Proration: "create_prorations"}
-	phases, _ := firstBody(v)["phases"].([]any)
-	for _, pv := range phases {
-		pm := asMap(pv)
-		switch kind := toString(pm["kind"]); kind {
-		case "trial":
-			d, err := parseDuration(toString(pm["duration"]))
-			if err != nil {
-				return bc, err
-			}
-			bc.Phases = append(bc.Phases, Phase{Kind: "trial", Duration: &d, Amount: 0})
-		case "recurring":
-			e := asMap(pm["every"])
-			dur := Duration{Count: toInt(e["count"]), Unit: toString(e["unit"])}
-			bc.Phases = append(bc.Phases, Phase{
-				Kind: "recurring", Every: &dur, Amount: toInt(pm["amount"]),
-				Timing: defStr(toString(pm["timing"]), "advance"), Cycles: "infinite",
-			})
-		default:
-			return bc, fmt.Errorf("unknown phase kind %q", kind)
-		}
-	}
-	return bc, nil
-}
-
-var durRe = regexp.MustCompile(`^(\d+)(d|w|mo|m|y)$`)
-
-func parseDuration(s string) (Duration, error) {
-	mm := durRe.FindStringSubmatch(s)
-	if mm == nil {
-		return Duration{}, fmt.Errorf("bad duration %q (want e.g. 14d, 2w, 1mo, 1y)", s)
-	}
-	n, _ := strconv.Atoi(mm[1])
-	unit := map[string]string{"d": "day", "w": "week", "mo": "month", "m": "month", "y": "year"}[mm[2]]
-	return Duration{Count: n, Unit: unit}, nil
-}
-
-func bindingFor(region string, routing map[string]string) map[string]ProviderBinding {
+// bindingFor resolves the PSP for a price's currency and returns a pending binding.
+func bindingFor(currency string, routing map[string]string) map[string]ProviderBinding {
 	out := map[string]ProviderBinding{}
-	if p, ok := routing[region]; ok {
-		out[p] = ProviderBinding{Status: "pending", ID: nil} // resolved to created/unmanaged at apply time
+	if p, ok := routing[currency]; ok {
+		out[p] = ProviderBinding{Status: "pending", ID: nil} // resolved at apply time
 	}
 	return out
 }
@@ -194,8 +152,6 @@ func bindingFor(region string, routing map[string]string) map[string]ProviderBin
 
 func asMap(v any) map[string]any { m, _ := v.(map[string]any); return m }
 
-// firstBody unwraps hcl2json's block encoding: a block body is a []any of one
-// object (labeled or label-less), or already a map.
 func firstBody(v any) map[string]any {
 	switch t := v.(type) {
 	case []any:

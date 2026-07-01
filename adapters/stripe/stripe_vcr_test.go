@@ -50,17 +50,17 @@ func TestRead_vcr(t *testing.T) {
 	}
 
 	// Assert against the demo catalog (created_by=monetakit-demo).
-	if len(state.Plans) < 5 {
-		t.Fatalf("expected >=5 plans from the demo catalog, got %d", len(state.Plans))
+	if len(state.Products) < 5 {
+		t.Fatalf("expected >=5 plans from the demo catalog, got %d", len(state.Products))
 	}
-	pro := findByName(state.Plans, "Pro Plan")
+	pro := findByName(state.Products, "Pro Plan")
 	if pro == nil {
 		t.Fatalf("no 'Pro Plan' in imported catalog")
 	}
 	if !hasAmount(*pro, 2900) {
 		t.Errorf("Pro Plan should have a $29.00 price; got %v", pro.Prices)
 	}
-	biz := findByName(state.Plans, "Business Plan")
+	biz := findByName(state.Products, "Business Plan")
 	if biz == nil {
 		t.Fatalf("no 'Business Plan' in imported catalog")
 	}

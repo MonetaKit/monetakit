@@ -60,8 +60,8 @@ func cmdCompile(args []string) {
 	if err := os.WriteFile(lock, append(out, '\n'), 0o644); err != nil {
 		die(err)
 	}
-	fmt.Printf("compiled %s -> %s  (%d features, %d plans, schema-valid)\n",
-		path, lock, len(ir.Features), len(ir.Plans))
+	fmt.Printf("compiled %s -> %s  (%d features, %d products, schema-valid)\n",
+		path, lock, len(ir.Features), len(ir.Products))
 }
 
 // cmdPlan: compile the Planfile, then diff it against each provider's live state.

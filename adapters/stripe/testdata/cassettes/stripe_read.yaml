@@ -172,7 +172,7 @@ interactions:
                   "livemode": false,
                   "marketing_features": [],
                   "metadata": {
-                    "pac.key": "plan:pro",
+                    "pac.key": "product:pro",
                     "pac.managed": "true"
                   },
                   "name": "Pro",
@@ -502,7 +502,7 @@ interactions:
                   "livemode": false,
                   "lookup_key": null,
                   "metadata": {
-                    "pac.key": "plan:pro:price:US",
+                    "pac.key": "product:pro:price:monthly",
                     "pac.managed": "true",
                     "pac.version": "1"
                   },

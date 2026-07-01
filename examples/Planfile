@@ -1,4 +1,6 @@
-# Planfile — pricing plan as code, PSP-agnostic.
+# Planfile — pricing as code, PSP-agnostic.
+# A product has prices; a price with a `recurring` block is a subscription,
+# without one it is one-time. Routing maps currency -> PSP.
 # Compiles to planfile.lock.json (validated against ../schema/ir.schema.json).
 
 feature "seats" {
@@ -15,7 +17,7 @@ feature "sso" {
   type = "boolean"
 }
 
-plan "free" {
+product "free" {
   name       = "Free"
   managed_by = "self"
 
@@ -25,25 +27,20 @@ plan "free" {
     sso      = false
   }
 
-  price "US" {
-    amount   = 0
-    currency = "usd"
-  }
-
-  billing {
-    phases = [
-      { kind = "recurring", every = { count = 1, unit = "month" }, timing = "advance", amount = 0 },
-    ]
+  price "monthly" {
+    amount    = 0
+    currency  = "usd"
+    recurring = { interval = "month" }
   }
 }
 
-plan "pro" {
+product "pro" {
   name       = "Professional"
   managed_by = "self"
 
   entitlements = {
-    sso   = true
-    seats = { included = 5, overage = 800 }
+    sso      = true
+    seats    = { included = 5, overage = 800 }
     apiCalls = {
       included = 100000
       overage  = { tiers = [
@@ -53,37 +50,33 @@ plan "pro" {
     }
   }
 
-  price "US" {
-    amount   = 2000
-    currency = "usd"
+  price "monthly" {
+    amount    = 2000
+    currency  = "usd"
+    recurring = { interval = "month" }
   }
 
-  price "DE" {
-    amount        = 1900
-    currency      = "eur"
-    tax_inclusive = true
+  price "annual" {
+    amount    = 20000
+    currency  = "usd"
+    recurring = { interval = "year" }
   }
 
-  price "BR" {
-    amount   = 9900
-    currency = "brl"
-  }
-
-  billing {
-    phases = [
-      { kind = "trial", duration = "14d" },
-      { kind = "recurring", every = { count = 1, unit = "month" }, timing = "advance", amount = 2000 },
-    ]
+  # Brazil is fanned out to PayPal via routing (currency brl).
+  price "monthly-br" {
+    amount    = 9900
+    currency  = "brl"
+    recurring = { interval = "month" }
   }
 }
 
-plan "enterprise" {
+product "enterprise" {
   name       = "Enterprise"
   managed_by = "self"
 
   entitlements = {
-    sso   = true
-    seats = { included = 100, overage = 500 }
+    sso      = true
+    seats    = { included = 100, overage = 500 }
     apiCalls = {
       included = 100000
       overage  = { tiers = [
@@ -93,28 +86,41 @@ plan "enterprise" {
     }
   }
 
-  price "US" {
-    amount   = 50000
-    currency = "usd"
+  price "monthly" {
+    amount    = 50000
+    currency  = "usd"
+    recurring = { interval = "month" }
   }
 
-  price "DE" {
+  price "monthly-eu" {
     amount        = 47000
     currency      = "eur"
     tax_inclusive = true
+    recurring     = { interval = "month" }
+  }
+}
+
+# One-time product: a price with no `recurring` block.
+product "lifetime" {
+  name       = "Lifetime"
+  managed_by = "self"
+
+  entitlements = {
+    sso      = true
+    seats    = { included = 5, overage = 800 }
+    apiCalls = 100000
   }
 
-  billing {
-    phases = [
-      { kind = "recurring", every = { count = 1, unit = "month" }, timing = "advance", amount = 50000 },
-    ]
+  price "once" {
+    amount   = 49900
+    currency = "usd"
   }
 }
 
 routing {
-  US = "stripe"
-  DE = "stripe"
-  BR = "paypal"
+  usd = "stripe"
+  eur = "stripe"
+  brl = "paypal"
 }
 
 provider "stripe" {

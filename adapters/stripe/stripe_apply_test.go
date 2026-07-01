@@ -44,28 +44,36 @@ func TestApply_httptest(t *testing.T) {
 		t.Fatalf("Apply: %v", err)
 	}
 
-	// free/pro/enterprise = 3 products; free:US + pro:US,DE + ent:US,DE = 5 prices
-	// (BR routes to paypal, excluded).
-	if len(products) != 3 {
-		t.Errorf("products created: want 3, got %d", len(products))
+	// free/pro/enterprise/lifetime = 4 products routed to stripe (usd/eur).
+	// Prices: free(monthly) + pro(monthly,annual) + enterprise(monthly,monthly-eu)
+	// + lifetime(once) = 6. pro's brl price routes to paypal, excluded.
+	if len(products) != 4 {
+		t.Errorf("products created: want 4, got %d", len(products))
 	}
-	if len(prices) != 5 {
-		t.Errorf("prices created: want 5, got %d", len(prices))
+	if len(prices) != 6 {
+		t.Errorf("prices created: want 6, got %d", len(prices))
 	}
 	for _, f := range products {
 		if f.Get("metadata[pac.managed]") != "true" || f.Get("metadata[pac.key]") == "" {
 			t.Errorf("product missing pac metadata: %v", f)
 		}
 	}
+	oneTime := 0
 	for _, f := range prices {
-		if f.Get("unit_amount") == "" || f.Get("recurring[interval]") == "" || f.Get("metadata[pac.key]") == "" {
+		if f.Get("unit_amount") == "" || f.Get("metadata[pac.key]") == "" {
 			t.Errorf("price missing required fields: %v", f)
 		}
+		if f.Get("recurring[interval]") == "" {
+			oneTime++ // the lifetime "once" price is one-time (no recurring)
+		}
 	}
-	if res.ProviderIDs["plan:pro"] != "prod_new" {
+	if oneTime != 1 {
+		t.Errorf("exactly one one-time price (lifetime) expected, got %d", oneTime)
+	}
+	if res.ProviderIDs["product:pro"] != "prod_new" {
 		t.Errorf("providerIds not recorded: %v", res.ProviderIDs)
 	}
-	if len(res.Applied) != 8 {
-		t.Errorf("applied changes: want 8 (3 products + 5 prices), got %d", len(res.Applied))
+	if len(res.Applied) != 10 {
+		t.Errorf("applied changes: want 10 (4 products + 6 prices), got %d", len(res.Applied))
 	}
 }

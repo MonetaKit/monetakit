@@ -31,13 +31,13 @@ func TestDecompileRoundTrip(t *testing.T) {
 		t.Fatalf("decompiled IR is not schema-valid: %v", err)
 	}
 
-	if !reflect.DeepEqual(sortedKeys(ir1.Plans), sortedKeys(ir2.Plans)) {
-		t.Fatalf("plan keys differ: %v vs %v", sortedKeys(ir1.Plans), sortedKeys(ir2.Plans))
+	if !reflect.DeepEqual(sortedKeys(ir1.Products), sortedKeys(ir2.Products)) {
+		t.Fatalf("product keys differ: %v vs %v", sortedKeys(ir1.Products), sortedKeys(ir2.Products))
 	}
-	for _, k := range sortedKeys(ir1.Plans) {
-		if h1, h2 := ir1.Plans[k].Hash, ir2.Plans[k].Hash; h1 != h2 {
+	for _, k := range sortedKeys(ir1.Products) {
+		if h1, h2 := ir1.Products[k].Hash, ir2.Products[k].Hash; h1 != h2 {
 			t.Errorf("%s hash differs after round-trip: %s vs %s\nentitlements: %v vs %v",
-				k, h1, h2, ir1.Plans[k].Entitlements, ir2.Plans[k].Entitlements)
+				k, h1, h2, ir1.Products[k].Entitlements, ir2.Products[k].Entitlements)
 		}
 	}
 }

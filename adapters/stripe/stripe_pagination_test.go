@@ -33,8 +33,8 @@ func TestRead_pagination(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(state.Plans) != 3 {
-		t.Errorf("want 3 plans across 2 pages, got %d", len(state.Plans))
+	if len(state.Products) != 3 {
+		t.Errorf("want 3 plans across 2 pages, got %d", len(state.Products))
 	}
 	if page2After != "prod_2" {
 		t.Errorf("page 2 should start_after the last id of page 1 (prod_2), got %q", page2After)

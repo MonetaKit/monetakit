@@ -9,28 +9,28 @@ import (
 
 func TestDiff(t *testing.T) {
 	desired := planfile.IR{
-		Routing: map[string]string{"US": "stripe", "BR": "paypal"},
-		Plans: map[string]planfile.Plan{
+		Routing: map[string]string{"usd": "stripe", "brl": "paypal"},
+		Products: map[string]planfile.Product{
 			"pro": {
-				Key: "plan:pro", Hash: "h_pro",
+				Key: "product:pro", Hash: "h_pro",
 				Prices: map[string]planfile.LogicalPrice{
-					"US": {Key: "plan:pro:price:US", Versions: []planfile.PriceVersion{{V: 1, Hash: "h_us_v1"}}},
-					"BR": {Key: "plan:pro:price:BR", Versions: []planfile.PriceVersion{{V: 1, Hash: "h_br_v1"}}}, // paypal
+					"monthly": {Key: "product:pro:price:monthly", Currency: "usd", Versions: []planfile.PriceVersion{{V: 1, Hash: "h_us_v1"}}},
+					"br":      {Key: "product:pro:price:br", Currency: "brl", Versions: []planfile.PriceVersion{{V: 1, Hash: "h_br_v1"}}}, // paypal
 				},
 			},
 			"free": {
-				Key: "plan:free", Hash: "h_free",
+				Key: "product:free", Hash: "h_free",
 				Prices: map[string]planfile.LogicalPrice{
-					"US": {Key: "plan:free:price:US", Versions: []planfile.PriceVersion{{V: 1, Hash: "h_free_us"}}},
+					"monthly": {Key: "product:free:price:monthly", Currency: "usd", Versions: []planfile.PriceVersion{{V: 1, Hash: "h_free_us"}}},
 				},
 			},
 		},
 	}
 	live := adapterkit.CanonicalState{
 		Managed: map[string]adapterkit.ManagedRef{
-			"plan:pro":          {ID: "prod_x", Hash: "h_pro"}, // matches -> noop
-			"plan:pro:price:US": {ID: "price_x", Hash: "OLD"},  // differs -> new_version
-			"plan:legacy":       {ID: "prod_y", Hash: "x"},     // not desired -> archive
+			"product:pro":               {ID: "prod_x", Hash: "h_pro"}, // matches -> noop
+			"product:pro:price:monthly": {ID: "price_x", Hash: "OLD"},  // differs -> new_version
+			"product:legacy":            {ID: "prod_y", Hash: "x"},     // not desired -> archive
 		},
 	}
 
@@ -39,11 +39,11 @@ func TestDiff(t *testing.T) {
 		got[c.Type] = append(got[c.Type], c.Key)
 	}
 
-	// BR routes to paypal, so plan:pro:price:BR must NOT appear in the stripe diff.
-	assertKeys(t, "create", got["create"], "plan:free", "plan:free:price:US")
-	assertKeys(t, "new_version", got["new_version"], "plan:pro:price:US")
-	assertKeys(t, "noop", got["noop"], "plan:pro")
-	assertKeys(t, "archive", got["archive"], "plan:legacy")
+	// brl routes to paypal, so product:pro:price:br must NOT appear in the stripe diff.
+	assertKeys(t, "create", got["create"], "product:free", "product:free:price:monthly")
+	assertKeys(t, "new_version", got["new_version"], "product:pro:price:monthly")
+	assertKeys(t, "noop", got["noop"], "product:pro")
+	assertKeys(t, "archive", got["archive"], "product:legacy")
 }
 
 func assertKeys(t *testing.T, typ string, got []string, want ...string) {

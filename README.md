@@ -15,19 +15,19 @@ npm i -g monetakit
 
 ```hcl
 # Planfile  (examples/Planfile)
-plan "pro" {
+product "pro" {
   name       = "Professional"
   managed_by = "self"            # our engine runs the recurring charge → skips Stripe Billing's %
-  trial      = "14d"
   entitlements = {
     sso   = true
     seats = { included = 5, overage = 800 }
   }
-  price "US" { amount = 2000, currency = "usd" }
-  price "BR" { amount = 9900, currency = "brl" }
+  # a price with a `recurring` block is a subscription; without one it is one-time
+  price "monthly" { amount = 2000, currency = "usd", recurring = { interval = "month" } }
+  price "monthly-br" { amount = 9900, currency = "brl", recurring = { interval = "month" } }
 }
 
-routing { US = "stripe", BR = "paypal" }   # one catalog, fanned out by region
+routing { usd = "stripe", brl = "paypal" }   # one catalog, fanned out by currency → PSP
 ```
 
 ```bash
@@ -43,10 +43,10 @@ Docs: **[monetakit.dev](https://monetakit.dev)** · Format: **[planfile.dev](htt
 ## What it is
 
 A self-hostable, open-source billing layer that sits on top of any PSP (Stripe, PayPal, …). You declare
-your plans, features, prices and billing cycles in a `Planfile`, and MonetaKit:
+your products, features, prices and billing modes in a `Planfile`, and MonetaKit:
 
 1. **Syncs it to your PSPs** — `plan` / `apply`, with immutable-price version chains and existing-subscriber
-   migration semantics; one catalog fanned out across regions/PSPs.
+   migration semantics; one set of products fanned out across currencies/PSPs.
 2. **Self-manages the recurring engine** — state machine, durable scheduler, dunning, invoicing — so you can
    run subscriptions on a pure gateway, and skip Stripe Billing's ~0.5–0.8% fee by charging saved payment
    methods on a schedule you control.

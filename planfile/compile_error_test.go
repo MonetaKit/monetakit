@@ -16,35 +16,9 @@ func writeTemp(t *testing.T, content string) string {
 }
 
 func TestCompile_badHCL(t *testing.T) {
-	p := writeTemp(t, `plan "x" { name = }`) // syntax error
+	p := writeTemp(t, `product "x" { name = }`) // syntax error
 	if _, err := Compile([]string{p}); err == nil {
 		t.Error("expected a parse error for malformed HCL")
-	}
-}
-
-func TestCompile_badDuration(t *testing.T) {
-	p := writeTemp(t, `
-plan "x" {
-  name = "X"
-  price "US" {
-    amount   = 0
-    currency = "usd"
-  }
-  billing {
-    phases = [
-      { kind = "trial", duration = "xyz" },
-    ]
-  }
-}
-routing {
-  US = "stripe"
-}
-provider "stripe" {
-  mode = "test"
-}
-`)
-	if _, err := Compile([]string{p}); err == nil {
-		t.Error("expected an error for bad duration \"xyz\"")
 	}
 }
 
@@ -53,7 +27,7 @@ func TestValidateIR_invalid(t *testing.T) {
 	ir := IR{
 		Version:   1,
 		Features:  map[string]Feature{"m": {Key: "feature:m", Hash: "sha256:aa", Type: "meter"}},
-		Plans:     map[string]Plan{},
+		Products:  map[string]Product{},
 		Routing:   map[string]string{},
 		Providers: map[string]Provider{},
 	}

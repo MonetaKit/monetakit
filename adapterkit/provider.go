@@ -69,7 +69,7 @@ type Migration struct {
 
 // CanonicalState is the live catalog read back from a PSP, in IR terms.
 type CanonicalState struct {
-	Plans    map[string]planfile.Plan    `json:"plans"`
+	Products map[string]planfile.Product `json:"products"`
 	Features map[string]planfile.Feature `json:"features"`
 
 	// Managed maps a MonetaKit logical key (pac.key metadata) to the live object
@@ -108,14 +108,8 @@ type PaymentProvider interface {
 func Negotiate(ir planfile.IR, p PaymentProvider) []string {
 	var problems []string
 	caps := p.Capabilities()
-	for key, plan := range ir.Plans {
-		if plan.Billing.UsageType == "metered" && !caps.UsageMetering {
-			problems = append(problems, fmt.Sprintf("%s: uses usage metering, but %s doesn't support it", key, p.Name()))
-		}
-		if len(plan.Billing.Phases) > 1 && !caps.MultiPhase {
-			problems = append(problems, fmt.Sprintf("%s: uses multi-phase billing, but %s doesn't support it", key, p.Name()))
-		}
-		if plan.ManagedBy == "provider" && caps.RecurringEngine == "none" {
+	for key, product := range ir.Products {
+		if product.ManagedBy == "provider" && caps.RecurringEngine == "none" {
 			problems = append(problems, fmt.Sprintf("%s: managedBy=provider, but %s has no recurring engine (self-managed only)", key, p.Name()))
 		}
 	}

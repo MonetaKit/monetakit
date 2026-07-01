@@ -12,7 +12,7 @@ import (
 func TestWriteMigrations(t *testing.T) {
 	dir := t.TempDir()
 	migs := []adapterkit.Migration{
-		{Key: "plan:pro:price:US", FromID: "price_old", ToID: "price_new", Policy: "grandfather"},
+		{Key: "product:pro:price:US", FromID: "price_old", ToID: "price_new", Policy: "grandfather"},
 	}
 	writeMigrations(dir, "stripe", migs)
 	writeMigrations(dir, "stripe", migs) // second run should increment the index
@@ -26,7 +26,7 @@ func TestWriteMigrations(t *testing.T) {
 		t.Fatalf("want 2 ledger files, got %d", len(entries))
 	}
 
-	data, err := os.ReadFile(filepath.Join(mdir, "0001_plan_pro_price_US.json"))
+	data, err := os.ReadFile(filepath.Join(mdir, "0001_product_pro_price_US.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestWriteMigrations(t *testing.T) {
 		rec.ToID != "price_new" || rec.Policy != "grandfather" || rec.AppliedAt == "" {
 		t.Errorf("bad ledger record: %+v", rec)
 	}
-	if _, err := os.Stat(filepath.Join(mdir, "0002_plan_pro_price_US.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(mdir, "0002_product_pro_price_US.json")); err != nil {
 		t.Errorf("second run should append 0002_*: %v", err)
 	}
 }

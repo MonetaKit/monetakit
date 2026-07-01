@@ -18,13 +18,13 @@ func Diff(provider string, desired planfile.IR, live adapterkit.CanonicalState) 
 
 	// want: logical key -> content hash for entities that should exist here.
 	want := map[string]string{}
-	for _, plan := range desired.Plans {
-		if !planOnProvider(plan, desired.Routing, provider) {
+	for _, product := range desired.Products {
+		if !productOnProvider(product, desired.Routing, provider) {
 			continue
 		}
-		want[plan.Key] = plan.Hash // the product
-		for region, lp := range plan.Prices {
-			if desired.Routing[region] != provider {
+		want[product.Key] = product.Hash // the product
+		for _, lp := range product.Prices {
+			if desired.Routing[lp.Currency] != provider {
 				continue
 			}
 			cur := lp.Versions[len(lp.Versions)-1]
@@ -70,9 +70,9 @@ func Diff(provider string, desired planfile.IR, live adapterkit.CanonicalState) 
 	return p
 }
 
-func planOnProvider(plan planfile.Plan, routing map[string]string, provider string) bool {
-	for region := range plan.Prices {
-		if routing[region] == provider {
+func productOnProvider(product planfile.Product, routing map[string]string, provider string) bool {
+	for _, lp := range product.Prices {
+		if routing[lp.Currency] == provider {
 			return true
 		}
 	}

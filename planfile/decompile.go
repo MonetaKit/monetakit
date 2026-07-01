@@ -21,33 +21,36 @@ func Decompile(ir IR) (string, error) {
 		b.WriteString("}\n\n")
 	}
 
-	for _, pk := range sortedKeys(ir.Plans) {
-		p := ir.Plans[pk]
-		fmt.Fprintf(&b, "plan %q {\n", pk)
+	for _, pk := range sortedKeys(ir.Products) {
+		p := ir.Products[pk]
+		fmt.Fprintf(&b, "product %q {\n", pk)
 		fmt.Fprintf(&b, "  name       = %q\n", p.DisplayName)
 		fmt.Fprintf(&b, "  managed_by = %q\n", p.ManagedBy)
 		if len(p.Entitlements) > 0 {
 			fmt.Fprintf(&b, "\n  entitlements = %s\n", emitValue(p.Entitlements))
 		}
-		for _, r := range sortedKeys(p.Prices) {
-			lp := p.Prices[r]
+		for _, label := range sortedKeys(p.Prices) {
+			lp := p.Prices[label]
 			amount := lp.Versions[len(lp.Versions)-1].Amount
-			fmt.Fprintf(&b, "\n  price %q {\n    amount   = %d\n    currency = %q\n", r, amount, lp.Currency)
+			fmt.Fprintf(&b, "\n  price %q {\n    amount   = %d\n    currency = %q\n", label, amount, lp.Currency)
 			if lp.TaxInclusive {
 				b.WriteString("    tax_inclusive = true\n")
 			}
+			if lp.Recurring != nil {
+				if lp.Recurring.Count > 1 {
+					fmt.Fprintf(&b, "    recurring = { interval = %q, count = %d }\n", lp.Recurring.Interval, lp.Recurring.Count)
+				} else {
+					fmt.Fprintf(&b, "    recurring = { interval = %q }\n", lp.Recurring.Interval)
+				}
+			}
 			b.WriteString("  }\n")
 		}
-		b.WriteString("\n  billing {\n    phases = [\n")
-		for _, ph := range p.Billing.Phases {
-			fmt.Fprintf(&b, "      %s,\n", emitPhase(ph))
-		}
-		b.WriteString("    ]\n  }\n}\n\n")
+		b.WriteString("}\n\n")
 	}
 
 	b.WriteString("routing {\n")
-	for _, r := range sortedKeys(ir.Routing) {
-		fmt.Fprintf(&b, "  %s = %q\n", r, ir.Routing[r])
+	for _, c := range sortedKeys(ir.Routing) {
+		fmt.Fprintf(&b, "  %s = %q\n", c, ir.Routing[c])
 	}
 	b.WriteString("}\n\n")
 
@@ -55,27 +58,6 @@ func Decompile(ir IR) (string, error) {
 		fmt.Fprintf(&b, "provider %q {\n  mode = %q\n}\n\n", name, ir.Providers[name].Mode)
 	}
 	return b.String(), nil
-}
-
-func emitPhase(ph Phase) string {
-	if ph.Kind == "trial" && ph.Duration != nil {
-		return fmt.Sprintf(`{ kind = "trial", duration = %q }`, formatDuration(*ph.Duration))
-	}
-	every := Duration{Count: 1, Unit: "month"}
-	if ph.Every != nil {
-		every = *ph.Every
-	}
-	timing := ph.Timing
-	if timing == "" {
-		timing = "advance"
-	}
-	return fmt.Sprintf(`{ kind = "recurring", every = { count = %d, unit = %q }, timing = %q, amount = %d }`,
-		every.Count, every.Unit, timing, ph.Amount)
-}
-
-func formatDuration(d Duration) string {
-	ab := map[string]string{"day": "d", "week": "w", "month": "mo", "year": "y"}[d.Unit]
-	return strconv.Itoa(d.Count) + ab
 }
 
 // emitValue renders a pass-through IR value (entitlements) as an HCL expression,

@@ -48,7 +48,7 @@ func TestImport_endToEnd(t *testing.T) {
 	if err := planfile.ValidateIR(ir); err != nil {
 		t.Fatalf("imported Planfile is not schema-valid: %v", err)
 	}
-	if len(ir.Plans) < 5 {
-		t.Errorf("want >=5 imported plans, got %d", len(ir.Plans))
+	if len(ir.Products) < 5 {
+		t.Errorf("want >=5 imported plans, got %d", len(ir.Products))
 	}
 }
