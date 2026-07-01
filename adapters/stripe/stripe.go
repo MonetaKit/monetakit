@@ -163,6 +163,28 @@ func (a *Adapter) Apply(desired planfile.IR, live adapterkit.CanonicalState, pla
 			})
 		}
 	}
+
+	// Pass 3: archives (deactivate managed objects no longer desired; never delete).
+	// The prevent-destroy policy (whether to archive on omission) lives in the CLI.
+	for _, c := range plan.Changes {
+		if c.Type != "archive" {
+			continue
+		}
+		ref, ok := live.Managed[c.Key]
+		if !ok || ref.ID == "" {
+			continue
+		}
+		var err error
+		if isPriceKey(c.Key) {
+			err = a.archivePrice(ref.ID)
+		} else {
+			err = a.archiveProduct(ref.ID)
+		}
+		if err != nil {
+			return res, err
+		}
+		res.Applied = append(res.Applied, c)
+	}
 	return res, nil
 }
 
@@ -211,6 +233,15 @@ func (a *Adapter) archivePrice(id string) error {
 	form.Set("metadata[pac.managed]", "false")
 	var pr stripePrice
 	return a.post("/v1/prices/"+id, form, &pr)
+}
+
+// archiveProduct deactivates a product and unmanages it (never deletes).
+func (a *Adapter) archiveProduct(id string) error {
+	form := url.Values{}
+	form.Set("active", "false")
+	form.Set("metadata[pac.managed]", "false")
+	var p stripeProduct
+	return a.post("/v1/products/"+id, form, &p)
 }
 
 func pacMeta(form url.Values, key, hash string, version int) {

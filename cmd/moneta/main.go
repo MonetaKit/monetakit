@@ -94,9 +94,20 @@ func cmdPlan(args []string) {
 	}
 }
 
-// cmdApply: compile, then create each provider's missing objects (tagging pac.*).
+// cmdApply: compile, then reconcile each provider (create/update/new_version;
+// archive only with --prune, per prevent-destroy).
 func cmdApply(args []string) {
-	path := planfilePath(args)
+	prune := false
+	var rest []string
+	for _, a := range args {
+		if a == "--prune" {
+			prune = true
+			continue
+		}
+		rest = append(rest, a)
+	}
+
+	path := planfilePath(rest)
 	ir, err := planfile.Compile([]string{path})
 	if err != nil {
 		die(err)
@@ -122,7 +133,11 @@ func cmdApply(args []string) {
 			fmt.Printf("%s: read failed: %v\n", name, err)
 			continue
 		}
-		res, err := prov.Apply(ir, live, prov.Diff(ir, live))
+		plan := prov.Diff(ir, live)
+		if !prune {
+			plan.Changes = dropArchives(name, plan.Changes)
+		}
+		res, err := prov.Apply(ir, live, plan)
 		if err != nil {
 			fmt.Printf("%s: apply failed: %v\n", name, err)
 			continue
@@ -135,6 +150,24 @@ func cmdApply(args []string) {
 			fmt.Printf("  migrated %s: %s -> %s (%s)\n", m.Key, m.FromID, m.ToID, m.Policy)
 		}
 	}
+}
+
+// dropArchives removes archive changes and warns (prevent-destroy: omission is
+// not deletion). Use --prune to archive.
+func dropArchives(provider string, changes []adapterkit.PlanChange) []adapterkit.PlanChange {
+	kept := changes[:0:0]
+	n := 0
+	for _, c := range changes {
+		if c.Type == "archive" {
+			n++
+			continue
+		}
+		kept = append(kept, c)
+	}
+	if n > 0 {
+		fmt.Printf("%s: %d managed object(s) no longer in the Planfile — NOT archived (prevent-destroy). Re-run with --prune to archive.\n", provider, n)
+	}
+	return kept
 }
 
 func providerFor(name string) adapterkit.PaymentProvider {
