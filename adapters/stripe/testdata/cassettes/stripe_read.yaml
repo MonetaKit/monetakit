@@ -1,0 +1,29 @@
+---
+version: 2
+interactions:
+    - id: 0
+      request:
+        method: GET
+        url: https://api.stripe.com/v1/products?limit=100
+        headers: {}
+        body: ""
+      response:
+        status: 200 OK
+        code: 200
+        headers:
+            Content-Type:
+                - application/json
+        body: '{"object":"list","data":[{"id":"prod_pro","name":"Professional","active":true},{"id":"prod_basic","name":"Basic","active":true}]}'
+    - id: 1
+      request:
+        method: GET
+        url: https://api.stripe.com/v1/prices?limit=100
+        headers: {}
+        body: ""
+      response:
+        status: 200 OK
+        code: 200
+        headers:
+            Content-Type:
+                - application/json
+        body: '{"object":"list","data":[{"id":"price_pro_usd","product":"prod_pro","currency":"usd","unit_amount":2000,"active":true},{"id":"price_basic_usd","product":"prod_basic","currency":"usd","unit_amount":0,"active":true}]}'
