@@ -19,14 +19,15 @@ import (
 	"path/filepath"
 
 	"github.com/monetakit/monetakit/adapters/stripe"
+	"github.com/monetakit/monetakit/core"
 	"github.com/monetakit/monetakit/planfile"
 )
 
 // newHandler verifies + normalizes each request and writes a one-line summary to
 // out. When dumpDir is set, the raw event body is saved as <type>.json. When lock
-// is set, catalog events are checked for out-of-band drift. Kept separate from
-// main for testing.
-func newHandler(a *stripe.Adapter, secret, dumpDir string, lock *planfile.IR, out io.Writer) http.HandlerFunc {
+// is set, catalog events are checked for out-of-band drift; when driftLedger is
+// also set, detected drift is appended to it. Kept separate from main for testing.
+func newHandler(a *stripe.Adapter, secret, dumpDir, driftLedger string, lock *planfile.IR, out io.Writer) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
@@ -50,8 +51,14 @@ func newHandler(a *stripe.Adapter, secret, dumpDir string, lock *planfile.IR, ou
 				ev.Type, ev.Raw, ev.Customer, ev.SubscriptionID, ev.PriceKey)
 		case lock != nil:
 			if d, derr := a.DetectDrift(body, sig, secret, *lock); derr == nil && (d.Kind == "display" || d.Kind == "structural") {
-				fmt.Fprintf(out, "DRIFT [%s] %s field=%s expected=%q actual=%q — %s\n",
-					d.Kind, d.Key, d.Field, d.Expected, d.Actual, d.Detail)
+				idx := ""
+				if driftLedger != "" {
+					if e, aerr := core.AppendDrift(driftLedger, "stripe", d); aerr == nil {
+						idx = fmt.Sprintf("#%d ", e.Index)
+					}
+				}
+				fmt.Fprintf(out, "DRIFT %s[%s] %s field=%s expected=%q actual=%q — %s\n",
+					idx, d.Kind, d.Key, d.Field, d.Expected, d.Actual, d.Detail)
 			} else {
 				fmt.Fprintf(out, "EVENT type=ignored raw=%q\n", ev.Raw)
 			}
@@ -79,6 +86,7 @@ func main() {
 	addr := flag.String("addr", ":8788", "listen address")
 	dump := flag.String("dump", "", "directory to save received event bodies as <type>.json fixtures")
 	lockPath := flag.String("lock", "", "planfile.lock.json to detect out-of-band catalog drift against")
+	driftLedger := flag.String("drift-ledger", "", "append detected drift to this JSONL ledger")
 	flag.Parse()
 
 	secret := os.Getenv("STRIPE_WEBHOOK_SECRET")
@@ -96,7 +104,7 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	mux.Handle("/webhooks/stripe", newHandler(stripe.New(), secret, *dump, lock, os.Stdout))
+	mux.Handle("/webhooks/stripe", newHandler(stripe.New(), secret, *dump, *driftLedger, lock, os.Stdout))
 	log.Printf("webhookd on %s  (POST /webhooks/stripe)", *addr)
 	log.Fatal(http.ListenAndServe(*addr, mux))
 }
