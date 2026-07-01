@@ -169,6 +169,23 @@ func cmdApply(args []string) {
 			fmt.Printf("  migrated %s: %s -> %s (%s)\n", m.Key, m.FromID, m.ToID, m.Policy)
 		}
 		writeMigrations(filepath.Dir(path), name, res.Migrations)
+
+		// Pin resolved price ids (created this run ∪ already-managed) into the IR
+		// so the lock records them for the runtime SDK to resolve slug -> price id.
+		ids := map[string]string{}
+		for k, ref := range live.Managed {
+			ids[k] = ref.ID
+		}
+		for k, id := range res.ProviderIDs {
+			ids[k] = id
+		}
+		core.BindProviderIDs(ir, name, ids)
+	}
+
+	// Rewrite the lock with the resolved provider ids.
+	if out, err := json.MarshalIndent(ir, "", "  "); err == nil {
+		lock := filepath.Join(filepath.Dir(path), "planfile.lock.json")
+		_ = os.WriteFile(lock, append(out, '\n'), 0o644)
 	}
 }
 

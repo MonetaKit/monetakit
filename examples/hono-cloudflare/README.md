@@ -11,12 +11,12 @@ edge-native SDK.
 
 ## 1. Define pricing
 
-Pricing lives in [`Planfile`](./Planfile) — products, prices, and entitlements as
+Pricing lives in [`Planfile.hcl`](./Planfile.hcl) — products, prices, and entitlements as
 code. Two commands:
 
 ```bash
-moneta apply Planfile     # sync products/prices/meters to Stripe (CI/deploy step)
-moneta compile Planfile   # emit planfile.lock.json (the catalog check() reads)
+moneta apply Planfile.hcl     # sync products/prices/meters to Stripe (CI/deploy step)
+moneta compile Planfile.hcl   # emit planfile.lock.json (the catalog check() reads)
 ```
 
 ## 2. Install
@@ -65,7 +65,7 @@ the secret: `wrangler secret put STRIPE_WEBHOOK_SECRET`. Full route in
 
 Server enforces (`check` gates `/api/export.csv`); the client only renders UX.
 
-**Client (`@monetakit/react`, generated from the Planfile — planned):**
+**Client (`@monetakit/react`, generated from the Planfile.hcl — planned):**
 
 ```tsx
 <Gate feature="csvExport" fallback={<Upgrade />}> <ExportButton/> </Gate>

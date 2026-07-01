@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "sync": "moneta apply Planfile",
-    "build:catalog": "moneta compile Planfile",
+    "sync": "moneta apply Planfile.hcl",
+    "build:catalog": "moneta compile Planfile.hcl",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
   },

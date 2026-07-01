@@ -5,7 +5,7 @@
 // Request/Response. Only the router shell differs.
 
 import { Hono } from "hono";
-import { check, createCheckout, parseWebhookRequest } from "@monetakit/sdk";
+import { check, createCheckout, parseWebhookRequest, resolvePriceId } from "@monetakit/sdk";
 import catalog from "../planfile.lock.json";
 
 type Env = {
@@ -16,18 +16,17 @@ type Env = {
 
 const app = new Hono<{ Bindings: Env }>();
 
-// slug -> Stripe price id. In production resolve from the compiled catalog once
-// `moneta apply` persists ids (or set a Stripe lookup_key = the logical key).
-const PRICE_IDS: Record<string, string> = {
-  "pro/monthly": "price_replace_me",
-  "pro/annual": "price_replace_me",
-};
-
 // --- Buy button -> Checkout Session (server holds the secret) ---
 app.post("/checkout", async (c) => {
-  const { slug, customer } = await c.req.json<{ slug: string; customer?: string }>();
+  const { product, label, customer } = await c.req.json<{ product: string; label: string; customer?: string }>();
+
+  // Resolve the Stripe price id straight from the compiled catalog — `moneta apply`
+  // pinned it into planfile.lock.json, so no live API call is needed.
+  const price = resolvePriceId(catalog, product, label);
+  if (!price) return c.json({ error: `unknown or unsynced price ${product}/${label}` }, 400);
+
   const session = await createCheckout(c.env.STRIPE_SECRET_KEY, {
-    price: PRICE_IDS[slug],
+    price,
     customer,
     successUrl: "https://app.example.com/welcome",
     cancelUrl: "https://app.example.com/pricing",

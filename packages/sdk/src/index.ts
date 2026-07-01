@@ -8,3 +8,4 @@
 export * from "./entitlements.ts";
 export * from "./checkout.ts";
 export * from "./webhook.ts";
+export * from "./catalog.ts";
