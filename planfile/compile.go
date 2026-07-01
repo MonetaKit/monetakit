@@ -4,10 +4,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/tmccombs/hcl2json/convert"
 )
@@ -121,9 +124,18 @@ func transform(root map[string]any) (IR, error) {
 			if err := checkKeys("price", label, pb, "amount", "currency", "tax_inclusive", "recurring", "amount_decimal", "tiers", "tiers_mode"); err != nil {
 				return ir, err
 			}
+			if err := validateAmount(pb, label); err != nil {
+				return ir, err
+			}
 			for _, e := range sliceOf(pb["tiers"]) {
-				if err := checkKeys("tier", label, asMap(e), "up_to", "amount_decimal", "flat_amount"); err != nil {
+				tm := asMap(e)
+				if err := checkKeys("tier", label, tm, "up_to", "amount_decimal", "flat_amount"); err != nil {
 					return ir, err
+				}
+				if d := toString(tm["amount_decimal"]); d != "" {
+					if err := validateDecimal(d); err != nil {
+						return ir, fmt.Errorf("tier in price %q: amount_decimal %q: %w", label, d, err)
+					}
 				}
 			}
 			amount := toInt(pb["amount"])
@@ -280,6 +292,49 @@ func priceHashInput(lp LogicalPrice, ver PriceVersion) map[string]any {
 		h["meter"] = lp.Recurring.Meter
 	}
 	return h
+}
+
+// maxAmount is Stripe's documented cap (amounts support up to eight digits).
+const maxAmount = 99999999
+
+var decimalRe = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?$`)
+
+// validateDecimal enforces a non-negative decimal with <= 12 fractional digits
+// (Stripe's unit_amount_decimal precision).
+func validateDecimal(s string) error {
+	if !decimalRe.MatchString(s) {
+		return errors.New("must be a non-negative decimal number")
+	}
+	if i := strings.IndexByte(s, '.'); i >= 0 && len(s)-i-1 > 12 {
+		return errors.New("more than 12 decimal places")
+	}
+	return nil
+}
+
+// validateAmount enforces the money rules Stripe only checks server-side, at
+// compile time: a supported currency, amount/amount_decimal are exclusive, and
+// each is in range. amount is always the currency's smallest unit.
+func validateAmount(pb map[string]any, label string) error {
+	currency := toString(pb["currency"])
+	if _, ok := currencyDecimals[currency]; !ok {
+		return fmt.Errorf("price %q: unknown/unsupported currency %q", label, currency)
+	}
+	_, hasAmt := pb["amount"]
+	dec := toString(pb["amount_decimal"])
+	if hasAmt && dec != "" {
+		return fmt.Errorf("price %q: set amount OR amount_decimal, not both", label)
+	}
+	if hasAmt {
+		if a := toInt(pb["amount"]); a < 0 || a > maxAmount {
+			return fmt.Errorf("price %q: amount %d out of range [0, %d]", label, a, maxAmount)
+		}
+	}
+	if dec != "" {
+		if err := validateDecimal(dec); err != nil {
+			return fmt.Errorf("price %q: amount_decimal %q: %w", label, dec, err)
+		}
+	}
+	return nil
 }
 
 // bindingFor resolves the PSP for a price's currency and returns a pending binding.

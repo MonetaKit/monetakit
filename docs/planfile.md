@@ -68,6 +68,20 @@ price "tiered" {
 `{ interval = "week", count = 2 }`); `usage_type = "metered"` + `meter` for usage
 pricing. Optional price attrs: `tax_inclusive = true`; tier attr `flat_amount`.
 
+## Amounts & currency (validated at compile time)
+
+`amount` is **always the currency's smallest unit** — and the smallest unit
+differs by currency:
+
+- Two-decimal (default): `amount = 2000, currency = "usd"` → **$20.00**.
+- **Zero-decimal** (jpy, krw, vnd, clp, …): `amount = 2000, currency = "jpy"` →
+  **¥2000** (there is no "cents" — do NOT multiply by 100).
+
+The compiler rejects (fails loud): an unsupported currency; `amount` **and**
+`amount_decimal` both set; `amount` outside `[0, 99999999]`; `amount_decimal`
+that isn't a non-negative decimal with ≤ 12 places. Supported currencies and
+their decimal places come from Stripe's set × ISO 4217.
+
 ## Gotchas
 
 - Fractional rates → `amount_decimal` (a **string**), never a fractional `amount`.
