@@ -83,7 +83,7 @@ core/                          engine: plan/diff/apply, state, migration ledger
 schema/                        ir.schema.json, capabilities.schema.json  (neutral contract)
 conformance/                   language-neutral test vectors
 packages/                      TypeScript downstream: planfile (IR types), sdk, codegen
-examples/                      Planfile → planfile.ir.json
+examples/                      Planfile → planfile.lock.json (compiled by `moneta compile`)
 ```
 
 ## Adapter tiers

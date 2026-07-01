@@ -1,0 +1,286 @@
+{
+  "version": 1,
+  "features": {
+    "apiCalls": {
+      "key": "feature:apiCalls",
+      "hash": "sha256:5b700e0acbb60ee9ec2f8962116cd744a22f2d7cc08c3da5251c9d32fd021325",
+      "type": "meter",
+      "aggregation": "sum",
+      "unit": "call"
+    },
+    "seats": {
+      "key": "feature:seats",
+      "hash": "sha256:ee723070349ffece567e2bfe61f5a563d15024a928054cdf57c992e0b4d8d75f",
+      "type": "seat"
+    },
+    "sso": {
+      "key": "feature:sso",
+      "hash": "sha256:1dd16a7ea12f3ebe8c83fd56edf978d7e05bed0f09eebb91dc84137f2b3c02f6",
+      "type": "boolean"
+    }
+  },
+  "plans": {
+    "enterprise": {
+      "key": "plan:enterprise",
+      "hash": "sha256:bd79b459a9bced9f11915401018b27ac8fc55f7d18b29fd76634b715372b5cf6",
+      "displayName": "Enterprise",
+      "status": "active",
+      "managedBy": "self",
+      "entitlements": {
+        "apiCalls": {
+          "included": 100000,
+          "overage": {
+            "tiers": [
+              {
+                "amount": 1,
+                "upTo": 500000
+              },
+              {
+                "amount": 0.5,
+                "upTo": "inf"
+              }
+            ]
+          }
+        },
+        "seats": {
+          "included": 100,
+          "overage": 500
+        },
+        "sso": true
+      },
+      "billing": {
+        "usageType": "licensed",
+        "anchor": "signup",
+        "proration": "create_prorations",
+        "phases": [
+          {
+            "kind": "recurring",
+            "every": {
+              "count": 1,
+              "unit": "month"
+            },
+            "amount": 50000,
+            "timing": "advance",
+            "cycles": "infinite"
+          }
+        ]
+      },
+      "prices": {
+        "DE": {
+          "key": "plan:enterprise:price:DE",
+          "currency": "eur",
+          "taxInclusive": true,
+          "versions": [
+            {
+              "v": 1,
+              "amount": 47000,
+              "hash": "sha256:90074bc3f9df5afe4dc1a69d9f4829ff0eea3744ad00f44e8df0bdf7ee1b06a3",
+              "status": "current",
+              "providerIds": {
+                "stripe": {
+                  "status": "pending",
+                  "id": null
+                }
+              }
+            }
+          ]
+        },
+        "US": {
+          "key": "plan:enterprise:price:US",
+          "currency": "usd",
+          "taxInclusive": false,
+          "versions": [
+            {
+              "v": 1,
+              "amount": 50000,
+              "hash": "sha256:29cfe92138213201e358db881ced398e4a004857045d8787e7b531982a5eb4df",
+              "status": "current",
+              "providerIds": {
+                "stripe": {
+                  "status": "pending",
+                  "id": null
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "free": {
+      "key": "plan:free",
+      "hash": "sha256:94f6ba4f75b6e0d3a793c77f7f2eb80d4877802800c9545a189194f90b1ecf90",
+      "displayName": "Free",
+      "status": "active",
+      "managedBy": "self",
+      "entitlements": {
+        "apiCalls": 1000,
+        "seats": 1,
+        "sso": false
+      },
+      "billing": {
+        "usageType": "licensed",
+        "anchor": "signup",
+        "proration": "create_prorations",
+        "phases": [
+          {
+            "kind": "recurring",
+            "every": {
+              "count": 1,
+              "unit": "month"
+            },
+            "amount": 0,
+            "timing": "advance",
+            "cycles": "infinite"
+          }
+        ]
+      },
+      "prices": {
+        "US": {
+          "key": "plan:free:price:US",
+          "currency": "usd",
+          "taxInclusive": false,
+          "versions": [
+            {
+              "v": 1,
+              "amount": 0,
+              "hash": "sha256:a1bb59720b0ad8f90bdac6c6b1eba1aadfbb77fadbc3b5ae9e3154e8cc5e155b",
+              "status": "current",
+              "providerIds": {
+                "stripe": {
+                  "status": "pending",
+                  "id": null
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "pro": {
+      "key": "plan:pro",
+      "hash": "sha256:a4aa65540a1dd7f606b964d1af07ff156b108d436b5e4a941ce2bdeee6f15560",
+      "displayName": "Professional",
+      "status": "active",
+      "managedBy": "self",
+      "entitlements": {
+        "apiCalls": {
+          "included": 100000,
+          "overage": {
+            "tiers": [
+              {
+                "amount": 1,
+                "upTo": 500000
+              },
+              {
+                "amount": 0.5,
+                "upTo": "inf"
+              }
+            ]
+          }
+        },
+        "seats": {
+          "included": 5,
+          "overage": 800
+        },
+        "sso": true
+      },
+      "billing": {
+        "usageType": "licensed",
+        "anchor": "signup",
+        "proration": "create_prorations",
+        "phases": [
+          {
+            "kind": "trial",
+            "duration": {
+              "count": 14,
+              "unit": "day"
+            },
+            "amount": 0
+          },
+          {
+            "kind": "recurring",
+            "every": {
+              "count": 1,
+              "unit": "month"
+            },
+            "amount": 2000,
+            "timing": "advance",
+            "cycles": "infinite"
+          }
+        ]
+      },
+      "prices": {
+        "BR": {
+          "key": "plan:pro:price:BR",
+          "currency": "brl",
+          "taxInclusive": false,
+          "versions": [
+            {
+              "v": 1,
+              "amount": 9900,
+              "hash": "sha256:eba0712b6da76340d9cd5703b2a6a9c2ce762cba4f91492553d597ab37cd954c",
+              "status": "current",
+              "providerIds": {
+                "paypal": {
+                  "status": "pending",
+                  "id": null
+                }
+              }
+            }
+          ]
+        },
+        "DE": {
+          "key": "plan:pro:price:DE",
+          "currency": "eur",
+          "taxInclusive": true,
+          "versions": [
+            {
+              "v": 1,
+              "amount": 1900,
+              "hash": "sha256:53087eefcf8132877f0e7aee80060201ff273a1849ec4bfbc0bb6f92c30823f6",
+              "status": "current",
+              "providerIds": {
+                "stripe": {
+                  "status": "pending",
+                  "id": null
+                }
+              }
+            }
+          ]
+        },
+        "US": {
+          "key": "plan:pro:price:US",
+          "currency": "usd",
+          "taxInclusive": false,
+          "versions": [
+            {
+              "v": 1,
+              "amount": 2000,
+              "hash": "sha256:6e70599d81e39f22debd7ae4414db3b327131f16b2c8f34ebdfee9ed19eb18ae",
+              "status": "current",
+              "providerIds": {
+                "stripe": {
+                  "status": "pending",
+                  "id": null
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "routing": {
+    "BR": "paypal",
+    "DE": "stripe",
+    "US": "stripe"
+  },
+  "providers": {
+    "paypal": {
+      "mode": "test"
+    },
+    "stripe": {
+      "mode": "test"
+    }
+  }
+}
