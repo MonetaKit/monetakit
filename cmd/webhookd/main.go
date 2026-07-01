@@ -15,13 +15,15 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 
 	"github.com/monetakit/monetakit/adapters/stripe"
 )
 
 // newHandler verifies + normalizes each request and writes a one-line summary to
-// out. Kept separate from main so it can be tested hermetically.
-func newHandler(a *stripe.Adapter, secret string, out io.Writer) http.HandlerFunc {
+// out. When dumpDir is set, the raw event body is saved as <type>.json — capturing
+// real Stripe payloads as replay fixtures. Kept separate from main for testing.
+func newHandler(a *stripe.Adapter, secret, dumpDir string, out io.Writer) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
@@ -34,6 +36,9 @@ func newHandler(a *stripe.Adapter, secret string, out io.Writer) http.HandlerFun
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		if dumpDir != "" && ev.Raw != "" {
+			_ = os.WriteFile(filepath.Join(dumpDir, ev.Raw+".json"), body, 0o644)
+		}
 		fmt.Fprintf(out, "EVENT type=%s raw=%q customer=%s sub=%s price=%s\n",
 			ev.Type, ev.Raw, ev.Customer, ev.SubscriptionID, ev.PriceKey)
 		fmt.Fprintln(w, "ok")
@@ -42,6 +47,7 @@ func newHandler(a *stripe.Adapter, secret string, out io.Writer) http.HandlerFun
 
 func main() {
 	addr := flag.String("addr", ":8788", "listen address")
+	dump := flag.String("dump", "", "directory to save received event bodies as <type>.json fixtures")
 	flag.Parse()
 
 	secret := os.Getenv("STRIPE_WEBHOOK_SECRET")
@@ -50,7 +56,7 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	mux.Handle("/webhooks/stripe", newHandler(stripe.New(), secret, os.Stdout))
+	mux.Handle("/webhooks/stripe", newHandler(stripe.New(), secret, *dump, os.Stdout))
 	log.Printf("webhookd on %s  (POST /webhooks/stripe)", *addr)
 	log.Fatal(http.ListenAndServe(*addr, mux))
 }

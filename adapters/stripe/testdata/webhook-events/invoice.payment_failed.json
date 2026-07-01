@@ -1,0 +1,213 @@
+{
+  "id": "evt_1ToXS9DDjyb9rlv8HHoEHnQl",
+  "object": "event",
+  "api_version": "2022-08-01",
+  "created": 1782948120,
+  "data": {
+    "object": {
+      "id": "in_1ToXS4DDjyb9rlv8GvJv1v4k",
+      "object": "invoice",
+      "account_country": "US",
+      "account_name": "Teachify Payments",
+      "account_tax_ids": null,
+      "amount_due": 2000,
+      "amount_overpaid": 0,
+      "amount_paid": 0,
+      "amount_remaining": 2000,
+      "amount_shipping": 0,
+      "application": null,
+      "application_fee_amount": null,
+      "attempt_count": 1,
+      "attempted": true,
+      "auto_advance": false,
+      "automatic_tax": {
+        "disabled_reason": null,
+        "enabled": false,
+        "liability": null,
+        "provider": null,
+        "status": null
+      },
+      "automatically_finalizes_at": null,
+      "billing_reason": "manual",
+      "charge": "ch_3ToXS5DDjyb9rlv804ldZ1Ok",
+      "collection_method": "charge_automatically",
+      "created": 1782948116,
+      "currency": "usd",
+      "custom_fields": null,
+      "customer": "cus_Uo9loEjR8kYfpb",
+      "customer_account": null,
+      "customer_address": null,
+      "customer_email": null,
+      "customer_name": null,
+      "customer_phone": null,
+      "customer_shipping": null,
+      "customer_tax_exempt": "none",
+      "customer_tax_ids": [],
+      "default_payment_method": null,
+      "default_source": null,
+      "default_tax_rates": [],
+      "description": "(created by Stripe CLI)",
+      "discount": null,
+      "discounts": [],
+      "due_date": null,
+      "effective_at": 1782948117,
+      "ending_balance": 0,
+      "footer": null,
+      "from_invoice": null,
+      "hosted_invoice_url": "https://invoice.stripe.com/i/acct_1LozzkDDjyb9rlv8/test_YWNjdF8xTG96emtERGp5YjlybHY4LF9VbzlsUE81UE9WOGVnSjI1dkxkdU9OamlrbGFiTmx0LDE3MzQ4ODkyMQ0200RIk0XoM2?s=ap",
+      "invoice_pdf": "https://pay.stripe.com/invoice/acct_1LozzkDDjyb9rlv8/test_YWNjdF8xTG96emtERGp5YjlybHY4LF9VbzlsUE81UE9WOGVnSjI1dkxkdU9OamlrbGFiTmx0LDE3MzQ4ODkyMQ0200RIk0XoM2/pdf?s=ap",
+      "issuer": {
+        "type": "self"
+      },
+      "last_finalization_error": null,
+      "latest_revision": null,
+      "lines": {
+        "object": "list",
+        "data": [
+          {
+            "id": "il_1ToXS4DDjyb9rlv8mOMyMeg6",
+            "object": "line_item",
+            "amount": 2000,
+            "amount_excluding_tax": 2000,
+            "currency": "usd",
+            "description": "(created by Stripe CLI)",
+            "discount_amounts": [],
+            "discountable": true,
+            "discounts": [],
+            "invoice": "in_1ToXS4DDjyb9rlv8GvJv1v4k",
+            "invoice_item": "ii_1ToXS4DDjyb9rlv8KQ7rJuwk",
+            "livemode": false,
+            "metadata": {},
+            "parent": {
+              "invoice_item_details": {
+                "invoice_item": "ii_1ToXS4DDjyb9rlv8KQ7rJuwk",
+                "proration": false,
+                "proration_details": {
+                  "credited_items": null
+                },
+                "subscription": null
+              },
+              "license_fee_subscription_details": null,
+              "subscription_item_details": null,
+              "type": "invoice_item_details"
+            },
+            "period": {
+              "end": 1782948116,
+              "start": 1782948116
+            },
+            "plan": null,
+            "pretax_credit_amounts": [],
+            "price": {
+              "id": "price_1ToXJhDDjyb9rlv85mIYQP3y",
+              "object": "price",
+              "active": false,
+              "billing_scheme": "per_unit",
+              "created": 1782947597,
+              "currency": "usd",
+              "custom_unit_amount": null,
+              "livemode": false,
+              "lookup_key": null,
+              "metadata": {},
+              "nickname": null,
+              "product": "prod_Uo9cUsk1jYPIWp",
+              "recurring": null,
+              "tax_behavior": "unspecified",
+              "tiers_mode": null,
+              "transform_quantity": null,
+              "type": "one_time",
+              "unit_amount": 2000,
+              "unit_amount_decimal": "2000"
+            },
+            "pricing": {
+              "price_details": {
+                "price": "price_1ToXJhDDjyb9rlv85mIYQP3y",
+                "product": "prod_Uo9cUsk1jYPIWp"
+              },
+              "type": "price_details",
+              "unit_amount_decimal": "2000"
+            },
+            "proration": false,
+            "proration_details": {
+              "credited_items": null
+            },
+            "quantity": 1,
+            "quantity_decimal": "1",
+            "subscription": null,
+            "subtotal": 2000,
+            "tax_amounts": [],
+            "tax_rates": [],
+            "taxes": [],
+            "type": "invoiceitem",
+            "unit_amount_excluding_tax": "2000"
+          }
+        ],
+        "has_more": false,
+        "total_count": 1,
+        "url": "/v1/invoices/in_1ToXS4DDjyb9rlv8GvJv1v4k/lines"
+      },
+      "livemode": false,
+      "metadata": {},
+      "next_payment_attempt": null,
+      "number": "YQAFZAGI-0001",
+      "on_behalf_of": null,
+      "paid": false,
+      "paid_out_of_band": false,
+      "parent": null,
+      "payment_intent": "pi_3ToXS5DDjyb9rlv80tr1gBxO",
+      "payment_settings": {
+        "default_mandate": null,
+        "payment_method_options": null,
+        "payment_method_types": null
+      },
+      "period_end": 1782948116,
+      "period_start": 1782948116,
+      "post_payment_credit_notes_amount": 0,
+      "pre_payment_credit_notes_amount": 0,
+      "quote": null,
+      "receipt_number": null,
+      "rendering": {
+        "amount_tax_display": null,
+        "pdf": {
+          "page_size": "letter"
+        },
+        "template": null,
+        "template_version": null
+      },
+      "rendering_options": null,
+      "shipping_cost": null,
+      "shipping_details": null,
+      "starting_balance": 0,
+      "statement_descriptor": null,
+      "status": "open",
+      "status_transitions": {
+        "finalized_at": 1782948117,
+        "marked_uncollectible_at": null,
+        "paid_at": null,
+        "voided_at": null
+      },
+      "subscription": null,
+      "subscription_details": {
+        "metadata": null
+      },
+      "subtotal": 2000,
+      "subtotal_excluding_tax": 2000,
+      "tax": null,
+      "test_clock": null,
+      "total": 2000,
+      "total_discount_amounts": [],
+      "total_excluding_tax": 2000,
+      "total_pretax_credit_amounts": [],
+      "total_tax_amounts": [],
+      "total_taxes": [],
+      "transfer_data": null,
+      "webhooks_delivered_at": null
+    }
+  },
+  "livemode": false,
+  "pending_webhooks": 2,
+  "request": {
+    "id": "req_zozWgM8XS6xBbs",
+    "idempotency_key": "141dafaf-23ec-4d91-ac45-855eccbc7afd"
+  },
+  "type": "invoice.payment_failed"
+}
