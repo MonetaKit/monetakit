@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://planfile.dev/schema/capabilities.schema.json",
+  "title": "Planfile Provider Capabilities",
+  "description": "Describes the capabilities of a PSP (Payment Service Provider) type. This is a per-provider-type registry, declared/shipped by each adapter rather than written by users, and kept separate from the IR (ir.schema.json) that describes user pricing. The IR references this table by provider name; after joining, the null semantics of providerIds (pending vs unmanaged) can be derived.",
+  "type": "object",
+  "required": ["version", "providers"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "providers": {
+      "type": "object",
+      "description": "provider name -> ProviderCapabilities",
+      "additionalProperties": { "$ref": "#/$defs/ProviderCapabilities" }
+    }
+  },
+  "$defs": {
+    "ProviderCapabilities": {
+      "type": "object",
+      "required": [
+        "recurringEngine", "hasCatalog", "immutablePrices", "usageMetering",
+        "nativeEntitlements", "apiCreatablePlans", "tieredPricing", "multiPhase"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "displayName": { "type": "string" },
+        "recurringEngine": {
+          "enum": ["native", "none"],
+          "description": "Whether it has its own recurring engine; none = pure gateway, forced to be self-managed"
+        },
+        "hasCatalog": {
+          "type": "boolean",
+          "description": "Whether product/price objects can be created on this PSP; pure gateway = false -> its providerIds are always unmanaged (id always null)"
+        },
+        "immutablePrices": { "type": "boolean", "description": "Whether prices are immutable (a price change requires a new version + migration)" },
+        "usageMetering": { "type": "boolean" },
+        "nativeEntitlements": { "type": "boolean" },
+        "apiCreatablePlans": { "type": "boolean", "description": "Whether plans can be created via API (Braintree traditionally requires creating them in the dashboard)" },
+        "tieredPricing": { "enum": ["full", "limited", "none"] },
+        "multiPhase": { "type": "boolean", "description": "Multi-phase / finite number of cycles (trial -> regular -> ...)" }
+      }
+    }
+  }
+}

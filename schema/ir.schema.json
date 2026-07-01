@@ -1,0 +1,253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://planfile.dev/schema/ir.schema.json",
+  "title": "Planfile IR",
+  "description": "The canonical intermediate representation (planfile.lock.json) produced after compiling planfile.ts. This is the single contract: TS types, Go structs, and the entitlement SDK are all generated from it.",
+  "type": "object",
+  "required": ["version", "features", "plans", "routing", "providers"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "features": {
+      "type": "object",
+      "description": "featureKey -> Feature",
+      "additionalProperties": { "$ref": "#/$defs/Feature" }
+    },
+    "plans": {
+      "type": "object",
+      "description": "planKey -> Plan",
+      "additionalProperties": { "$ref": "#/$defs/Plan" }
+    },
+    "routing": {
+      "type": "object",
+      "description": "region -> provider name (one catalog -> fan-out across multiple PSPs)",
+      "additionalProperties": { "type": "string" }
+    },
+    "providers": {
+      "type": "object",
+      "description": "provider name -> Provider config",
+      "additionalProperties": { "$ref": "#/$defs/Provider" }
+    }
+  },
+
+  "$defs": {
+    "Feature": {
+      "type": "object",
+      "required": ["key", "hash", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string", "pattern": "^feature:[A-Za-z][A-Za-z0-9_]*$", "examples": ["feature:apiCalls"] },
+        "hash": { "$ref": "#/$defs/Hash" },
+        "type": { "enum": ["boolean", "seat", "meter"] },
+        "aggregation": { "enum": ["sum", "max", "last"] },
+        "unit": { "type": "string", "examples": ["call"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "meter" } } },
+          "then": { "required": ["aggregation", "unit"] }
+        }
+      ]
+    },
+
+    "Plan": {
+      "type": "object",
+      "required": ["key", "hash", "displayName", "status", "managedBy", "entitlements", "billing", "prices"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string", "pattern": "^plan:[A-Za-z0-9_-]+$", "examples": ["plan:pro"] },
+        "hash": { "$ref": "#/$defs/Hash" },
+        "displayName": { "type": "string" },
+        "status": { "enum": ["active", "archived", "deprecated"] },
+        "managedBy": {
+          "enum": ["self", "provider"],
+          "description": "Whether the recurring cycle runs on our own engine (self) or is delegated to the PSP (provider)"
+        },
+        "entitlements": {
+          "type": "object",
+          "description": "featureKey -> Entitlement (provider-agnostic)",
+          "additionalProperties": { "$ref": "#/$defs/Entitlement" }
+        },
+        "billing": { "$ref": "#/$defs/BillingCycle" },
+        "prices": {
+          "type": "object",
+          "description": "region -> logical price (including the immutable version chain)",
+          "additionalProperties": { "$ref": "#/$defs/LogicalPrice" }
+        }
+      }
+    },
+
+    "Entitlement": {
+      "description": "boolean feature -> bool; seat/meter -> a quota number or {included, overage}",
+      "oneOf": [
+        { "type": "boolean" },
+        { "type": "integer", "minimum": 0 },
+        {
+          "type": "object",
+          "required": ["included"],
+          "additionalProperties": false,
+          "properties": {
+            "included": { "type": "integer", "minimum": 0 },
+            "overage": { "$ref": "#/$defs/Overage" }
+          }
+        }
+      ]
+    },
+
+    "Overage": {
+      "oneOf": [
+        { "type": "number", "description": "Fixed surcharge per unit (in the smallest currency unit)" },
+        {
+          "type": "object",
+          "required": ["tiers"],
+          "additionalProperties": false,
+          "properties": {
+            "tiers": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Tier" } },
+            "basis": {
+              "enum": ["overage_units", "total_usage"],
+              "default": "overage_units",
+              "description": "Tier measurement basis: overage_units = count only the units exceeding included (default); total_usage = apply tiers against total usage"
+            }
+          }
+        }
+      ]
+    },
+
+    "Tier": {
+      "type": "object",
+      "required": ["upTo", "amount"],
+      "additionalProperties": false,
+      "properties": {
+        "upTo": {
+          "oneOf": [{ "type": "integer", "minimum": 1 }, { "const": "inf" }],
+          "description": "Upper bound of this tier (inclusive); the last tier uses \"inf\""
+        },
+        "amount": { "type": "number", "description": "Per-unit price for this tier (in the smallest currency unit)" }
+      }
+    },
+
+    "BillingCycle": {
+      "type": "object",
+      "required": ["usageType", "anchor", "proration", "phases"],
+      "additionalProperties": false,
+      "properties": {
+        "usageType": { "enum": ["licensed", "metered"] },
+        "anchor": { "enum": ["signup", "first_of_month"] },
+        "proration": { "enum": ["create_prorations", "none"] },
+        "phases": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/Phase" }
+        }
+      }
+    },
+
+    "Phase": {
+      "oneOf": [{ "$ref": "#/$defs/TrialPhase" }, { "$ref": "#/$defs/RecurringPhase" }]
+    },
+
+    "TrialPhase": {
+      "type": "object",
+      "required": ["kind", "duration", "amount"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "const": "trial" },
+        "duration": { "$ref": "#/$defs/Duration" },
+        "amount": { "const": 0 }
+      }
+    },
+
+    "RecurringPhase": {
+      "type": "object",
+      "required": ["kind", "every", "amount", "timing", "cycles"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "const": "recurring" },
+        "every": { "$ref": "#/$defs/Duration" },
+        "amount": { "type": "integer", "minimum": 0, "description": "Smallest currency unit (cents)" },
+        "timing": { "enum": ["advance", "arrears"], "description": "Charge at the start (advance) or end (arrears) of the period" },
+        "cycles": {
+          "oneOf": [{ "type": "integer", "minimum": 1 }, { "const": "infinite" }]
+        }
+      }
+    },
+
+    "Duration": {
+      "type": "object",
+      "required": ["count", "unit"],
+      "additionalProperties": false,
+      "properties": {
+        "count": { "type": "integer", "minimum": 1 },
+        "unit": { "enum": ["day", "week", "month", "year"] }
+      }
+    },
+
+    "LogicalPrice": {
+      "type": "object",
+      "required": ["key", "currency", "taxInclusive", "versions"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string", "pattern": "^plan:[A-Za-z0-9_-]+:price:[A-Za-z0-9_-]+$", "examples": ["plan:pro:price:US"] },
+        "currency": { "type": "string", "pattern": "^[a-z]{3}$", "examples": ["usd", "twd"] },
+        "taxInclusive": { "type": "boolean" },
+        "versions": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Immutable version chain (= change history); a price change appends a new version and marks the old one as retained",
+          "items": { "$ref": "#/$defs/PriceVersion" }
+        }
+      }
+    },
+
+    "PriceVersion": {
+      "type": "object",
+      "required": ["v", "amount", "hash", "status", "providerIds"],
+      "additionalProperties": false,
+      "properties": {
+        "v": { "type": "integer", "minimum": 1 },
+        "amount": { "type": "integer", "minimum": 0, "description": "Smallest currency unit" },
+        "hash": { "$ref": "#/$defs/Hash" },
+        "status": {
+          "enum": ["current", "retained", "archived"],
+          "description": "current = used for new customers; retained = has active subscriptions bound to it, never deleted; archived = unused and can be reclaimed"
+        },
+        "providerIds": {
+          "type": "object",
+          "description": "provider name -> the object binding on that PSP (fan-out across multiple PSPs). The status explicitly distinguishes pending from unmanaged, so null is no longer ambiguous.",
+          "additionalProperties": { "$ref": "#/$defs/ProviderBinding" }
+        }
+      }
+    },
+
+    "ProviderBinding": {
+      "type": "object",
+      "description": "The binding status of a single object on a given PSP. created = created and has an id; pending = native catalog but not yet applied; unmanaged = the PSP has no catalog (pure gateway, such as ecpay), so id is always null. This can be derived by combining it with hasCatalog from capabilities.schema.json.",
+      "required": ["status", "id"],
+      "additionalProperties": false,
+      "properties": {
+        "status": { "enum": ["created", "pending", "unmanaged"] },
+        "id": { "type": ["string", "null"] }
+      },
+      "allOf": [
+        { "if": { "properties": { "status": { "const": "created" } } }, "then": { "properties": { "id": { "type": "string" } } } },
+        { "if": { "properties": { "status": { "enum": ["pending", "unmanaged"] } } }, "then": { "properties": { "id": { "type": "null" } } } }
+      ]
+    },
+
+    "Provider": {
+      "type": "object",
+      "required": ["mode"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "enum": ["test", "live"] },
+        "account": { "type": "string", "examples": ["acct_1SjvHURVhcMm82cd"] }
+      }
+    },
+
+    "Hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]+$",
+      "description": "content hash, written into the IR and PSP metadata, used for drift detection"
+    }
+  }
+}
