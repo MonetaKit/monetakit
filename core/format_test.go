@@ -25,3 +25,19 @@ func TestFormat(t *testing.T) {
 		t.Errorf("noop should be hidden from output\n%s", out)
 	}
 }
+
+func TestFormatWith_annotation(t *testing.T) {
+	p := adapterkit.Plan{Provider: "stripe", Changes: []adapterkit.PlanChange{
+		{Key: "product:pro:price:monthly", Type: "create", Detail: "create on stripe"},
+		{Key: "product:pro", Type: "create", Detail: "create on stripe"},
+	}}
+	out := FormatWith(p, func(key string) string {
+		if key == "product:pro:price:monthly" {
+			return "20.00 USD /month"
+		}
+		return "" // products get no amount
+	})
+	if !strings.Contains(out, "20.00 USD /month  create on stripe") {
+		t.Errorf("price line should carry the decoded amount before the detail:\n%s", out)
+	}
+}

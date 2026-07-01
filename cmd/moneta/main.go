@@ -90,6 +90,19 @@ func printCatalog(ir planfile.IR) {
 	}
 }
 
+// priceDesc returns the human-readable amount for a price key (empty for
+// product/meter keys), used to annotate `moneta plan` diff lines.
+func priceDesc(ir planfile.IR, key string) string {
+	for _, p := range ir.Products {
+		for _, lp := range p.Prices {
+			if lp.Key == key {
+				return describePrice(lp)
+			}
+		}
+	}
+	return ""
+}
+
 func describePrice(lp planfile.LogicalPrice) string {
 	ver := lp.Versions[len(lp.Versions)-1]
 	cadence, meter := "one-time", ""
@@ -145,7 +158,9 @@ func cmdPlan(args []string) {
 			fmt.Printf("%s: read failed: %v\n\n", name, err)
 			continue
 		}
-		fmt.Println(core.Format(core.Diff(name, ir, live)))
+		fmt.Println(core.FormatWith(core.Diff(name, ir, live), func(key string) string {
+			return priceDesc(ir, key)
+		}))
 	}
 }
 

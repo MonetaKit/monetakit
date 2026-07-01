@@ -112,7 +112,11 @@ func typeRank(t string) int {
 }
 
 // Format renders a plan as a human-readable summary (Terraform-ish).
-func Format(p adapterkit.Plan) string {
+func Format(p adapterkit.Plan) string { return FormatWith(p, nil) }
+
+// FormatWith is Format with an optional per-key annotation (e.g. a decoded,
+// human-readable price amount) inserted before the change detail.
+func FormatWith(p adapterkit.Plan, annotate func(key string) string) string {
 	counts := map[string]int{}
 	for _, c := range p.Changes {
 		counts[c.Type]++
@@ -124,8 +128,17 @@ func Format(p adapterkit.Plan) string {
 		if c.Type == "noop" {
 			continue
 		}
+		var parts []string
+		if annotate != nil {
+			if a := annotate(c.Key); a != "" {
+				parts = append(parts, a)
+			}
+		}
 		if c.Detail != "" {
-			fmt.Fprintf(&b, "  %s %-30s %s\n", symbol(c.Type), c.Key, c.Detail)
+			parts = append(parts, c.Detail)
+		}
+		if info := strings.Join(parts, "  "); info != "" {
+			fmt.Fprintf(&b, "  %s %-30s %s\n", symbol(c.Type), c.Key, info)
 		} else {
 			fmt.Fprintf(&b, "  %s %s\n", symbol(c.Type), c.Key)
 		}
