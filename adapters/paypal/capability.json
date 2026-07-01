@@ -1,0 +1,11 @@
+{
+  "displayName": "PayPal",
+  "recurringEngine": "native",
+  "hasCatalog": true,
+  "immutablePrices": false,
+  "usageMetering": false,
+  "nativeEntitlements": false,
+  "apiCreatablePlans": true,
+  "tieredPricing": "limited",
+  "multiPhase": true
+}

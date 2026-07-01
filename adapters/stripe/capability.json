@@ -1,0 +1,11 @@
+{
+  "displayName": "Stripe",
+  "recurringEngine": "native",
+  "hasCatalog": true,
+  "immutablePrices": true,
+  "usageMetering": true,
+  "nativeEntitlements": true,
+  "apiCreatablePlans": true,
+  "tieredPricing": "full",
+  "multiPhase": true
+}
