@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -233,11 +232,10 @@ func (a *Adapter) Apply(desired planfile.IR, live adapterkit.CanonicalState, pla
 }
 
 func (a *Adapter) createProduct(key, name, hash string) (string, error) {
-	form := url.Values{}
-	form.Set("name", name)
-	pacMeta(form, key, hash, 0)
-	var p stripeProduct
-	if err := a.post("/v1/products", form, &p); err != nil {
+	params := &stripesdk.ProductParams{Name: stripesdk.String(name)}
+	params.Metadata = pacMetadata(key, hash, 0)
+	p, err := a.stripeClient().Products.New(params)
+	if err != nil {
 		return "", err
 	}
 	return p.ID, nil
@@ -245,115 +243,111 @@ func (a *Adapter) createProduct(key, name, hash string) (string, error) {
 
 // updateProduct refreshes a managed product's pac.hash (Stripe products are mutable).
 func (a *Adapter) updateProduct(id, key, hash string) error {
-	form := url.Values{}
-	pacMeta(form, key, hash, 0)
-	var p stripeProduct
-	return a.post("/v1/products/"+id, form, &p)
+	params := &stripesdk.ProductParams{}
+	params.Metadata = pacMetadata(key, hash, 0)
+	_, err := a.stripeClient().Products.Update(id, params)
+	return err
 }
 
 // createPrice creates a price for one version: recurring or one-time; licensed
 // or metered; per-unit (integer or fractional) or tiered. meterID is the
 // resolved Stripe meter for a metered price.
 func (a *Adapter) createPrice(productID string, lp planfile.LogicalPrice, ver planfile.PriceVersion, meterID string, pacVersion int) (string, error) {
-	form := url.Values{}
-	form.Set("product", productID)
-	form.Set("currency", lp.Currency)
+	params := &stripesdk.PriceParams{
+		Product:  stripesdk.String(productID),
+		Currency: stripesdk.String(lp.Currency),
+	}
+	params.Metadata = pacMetadata(lp.Key, ver.Hash, pacVersion)
 
 	if r := lp.Recurring; r != nil {
 		if !r.Interval.Valid() {
 			return "", fmt.Errorf("stripe: invalid recurring interval %q", r.Interval)
 		}
-		form.Set("recurring[interval]", string(r.Interval))
+		rec := &stripesdk.PriceRecurringParams{Interval: stripesdk.String(string(r.Interval))}
 		if r.Count > 1 {
-			form.Set("recurring[interval_count]", strconv.Itoa(r.Count))
+			rec.IntervalCount = stripesdk.Int64(int64(r.Count))
 		}
 		if r.UsageType == "metered" {
-			form.Set("recurring[usage_type]", "metered")
-			form.Set("recurring[meter]", meterID)
+			rec.UsageType = stripesdk.String("metered")
+			rec.Meter = stripesdk.String(meterID)
 		}
+		params.Recurring = rec
 	}
 
 	switch {
 	case len(ver.Tiers) > 0:
-		form.Set("billing_scheme", "tiered")
-		form.Set("tiers_mode", ver.TiersMode)
-		for i, t := range ver.Tiers {
-			p := fmt.Sprintf("tiers[%d]", i)
-			switch v := t.UpTo.(type) {
-			case string:
-				form.Set(p+"[up_to]", v) // "inf"
-			case int:
-				form.Set(p+"[up_to]", strconv.Itoa(v))
-			case float64:
-				form.Set(p+"[up_to]", strconv.Itoa(int(v)))
-			}
-			if t.AmountDecimal != "" {
-				form.Set(p+"[unit_amount_decimal]", t.AmountDecimal)
+		params.BillingScheme = stripesdk.String("tiered")
+		params.TiersMode = stripesdk.String(ver.TiersMode)
+		for _, t := range ver.Tiers {
+			tier := &stripesdk.PriceTierParams{UnitAmountDecimal: decimalPtr(t.AmountDecimal)}
+			if s, ok := t.UpTo.(string); ok && s == "inf" {
+				tier.UpToInf = stripesdk.Bool(true)
+			} else {
+				tier.UpTo = stripesdk.Int64(int64(tierUpToInt(t.UpTo)))
 			}
 			if t.FlatAmount > 0 {
-				form.Set(p+"[flat_amount]", strconv.Itoa(t.FlatAmount))
+				tier.FlatAmount = stripesdk.Int64(int64(t.FlatAmount))
 			}
+			params.Tiers = append(params.Tiers, tier)
 		}
 	case ver.AmountDecimal != "":
-		form.Set("unit_amount_decimal", ver.AmountDecimal)
+		params.UnitAmountDecimal = decimalPtr(ver.AmountDecimal)
 	default:
-		form.Set("unit_amount", strconv.Itoa(ver.Amount))
+		params.UnitAmount = stripesdk.Int64(int64(ver.Amount))
 	}
 
-	pacMeta(form, lp.Key, ver.Hash, pacVersion)
-	var pr stripePrice
-	if err := a.post("/v1/prices", form, &pr); err != nil {
+	p, err := a.stripeClient().Prices.New(params)
+	if err != nil {
 		return "", err
 	}
-	return pr.ID, nil
+	return p.ID, nil
 }
 
 // archivePrice deactivates a price for new sales (existing subscriptions keep it)
 // and marks it pac.managed=false so it no longer collides with the new version's
 // pac.key when we read state back.
 func (a *Adapter) archivePrice(id string) error {
-	form := url.Values{}
-	form.Set("active", "false")
-	form.Set("metadata[pac.managed]", "false")
-	var pr stripePrice
-	return a.post("/v1/prices/"+id, form, &pr)
+	params := &stripesdk.PriceParams{Active: stripesdk.Bool(false)}
+	params.Metadata = map[string]string{"pac.managed": "false"}
+	_, err := a.stripeClient().Prices.Update(id, params)
+	return err
 }
 
 // archiveProduct deactivates a product and unmanages it (never deletes).
 func (a *Adapter) archiveProduct(id string) error {
-	form := url.Values{}
-	form.Set("active", "false")
-	form.Set("metadata[pac.managed]", "false")
-	var p stripeProduct
-	return a.post("/v1/products/"+id, form, &p)
+	params := &stripesdk.ProductParams{Active: stripesdk.Bool(false)}
+	params.Metadata = map[string]string{"pac.managed": "false"}
+	_, err := a.stripeClient().Products.Update(id, params)
+	return err
 }
 
-func pacMeta(form url.Values, key, hash string, version int) {
-	form.Set("metadata[pac.key]", key)
-	form.Set("metadata[pac.managed]", "true")
-	form.Set("metadata[pac.hash]", hash)
+func pacMetadata(key, hash string, version int) map[string]string {
+	m := map[string]string{"pac.key": key, "pac.managed": "true", "pac.hash": hash}
 	if version > 0 {
-		form.Set("metadata[pac.version]", strconv.Itoa(version))
+		m["pac.version"] = strconv.Itoa(version)
 	}
+	return m
 }
 
-func (a *Adapter) post(path string, form url.Values, out any) error {
-	req, err := http.NewRequest(http.MethodPost, a.baseURL+path, strings.NewReader(form.Encode()))
+func decimalPtr(s string) *float64 {
+	if s == "" {
+		return nil
+	}
+	f, err := strconv.ParseFloat(s, 64)
 	if err != nil {
-		return err
+		return nil
 	}
-	req.Header.Set("Authorization", "Bearer "+a.apiKey)
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := a.http.Do(req)
-	if err != nil {
-		return err
+	return stripesdk.Float64(f)
+}
+
+func tierUpToInt(v any) int {
+	switch n := v.(type) {
+	case int:
+		return n
+	case float64:
+		return int(n)
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("stripe POST %s: %d: %s", path, resp.StatusCode, body)
-	}
-	return json.NewDecoder(resp.Body).Decode(out)
+	return 0
 }
 
 func isPriceKey(key string) bool { return strings.Contains(key, ":price:") }
@@ -389,13 +383,13 @@ func (a *Adapter) createMeter(f planfile.Feature) (string, error) {
 	if agg != "sum" && agg != "count" && agg != "last" {
 		agg = "sum"
 	}
-	form := url.Values{}
-	form.Set("display_name", strings.TrimPrefix(f.Key, "feature:"))
-	form.Set("event_name", meterEventName(f.Key))
-	form.Set("default_aggregation[formula]", agg)
-	form.Set("value_settings[event_payload_key]", "value")
-	var m stripeMeter
-	if err := a.post("/v1/billing/meters", form, &m); err != nil {
+	m, err := a.stripeClient().BillingMeters.New(&stripesdk.BillingMeterParams{
+		DisplayName:        stripesdk.String(strings.TrimPrefix(f.Key, "feature:")),
+		EventName:          stripesdk.String(meterEventName(f.Key)),
+		DefaultAggregation: &stripesdk.BillingMeterDefaultAggregationParams{Formula: stripesdk.String(agg)},
+		ValueSettings:      &stripesdk.BillingMeterValueSettingsParams{EventPayloadKey: stripesdk.String("value")},
+	})
+	if err != nil {
 		return "", err
 	}
 	return m.ID, nil
@@ -403,8 +397,8 @@ func (a *Adapter) createMeter(f planfile.Feature) (string, error) {
 
 // archiveMeter deactivates a meter (meters can't be deleted, only deactivated).
 func (a *Adapter) archiveMeter(id string) error {
-	var m stripeMeter
-	return a.post("/v1/billing/meters/"+id+"/deactivate", url.Values{}, &m)
+	_, err := a.stripeClient().BillingMeters.Deactivate(id, &stripesdk.BillingMeterDeactivateParams{})
+	return err
 }
 
 func findProduct(ir planfile.IR, key string) *planfile.Product {
