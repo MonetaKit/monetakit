@@ -14,7 +14,7 @@ import (
 // TestApply_httptest drives Apply against a fake Stripe that captures the POST
 // forms, and asserts we create products+prices with pac.* metadata.
 func TestApply_httptest(t *testing.T) {
-	var products, prices []url.Values
+	var products, prices, meters []url.Values
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
 		w.Header().Set("Content-Type", "application/json")
@@ -25,6 +25,9 @@ func TestApply_httptest(t *testing.T) {
 		case "/v1/prices":
 			prices = append(prices, r.PostForm)
 			_, _ = w.Write([]byte(`{"id":"price_new","object":"price"}`))
+		case "/v1/billing/meters":
+			meters = append(meters, r.PostForm)
+			_, _ = w.Write([]byte(`{"id":"mtr_new"}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -45,13 +48,17 @@ func TestApply_httptest(t *testing.T) {
 	}
 
 	// free/pro/enterprise/lifetime = 4 products routed to stripe (usd/eur).
-	// Prices: free(monthly) + pro(monthly,annual) + enterprise(monthly,monthly-eu)
-	// + lifetime(once) = 6. pro's brl price routes to paypal, excluded.
+	// Prices: free(monthly) + pro(monthly, annual, apiCalls-overage-usd)
+	// + enterprise(monthly, monthly-eu, apiCalls-overage-usd, apiCalls-overage-eur)
+	// + lifetime(once) = 9. The apiCalls meter is created once. free's brl -> paypal.
 	if len(products) != 4 {
 		t.Errorf("products created: want 4, got %d", len(products))
 	}
-	if len(prices) != 6 {
-		t.Errorf("prices created: want 6, got %d", len(prices))
+	if len(prices) != 9 {
+		t.Errorf("prices created: want 9, got %d", len(prices))
+	}
+	if len(meters) != 1 {
+		t.Errorf("meters created: want 1 (apiCalls), got %d", len(meters))
 	}
 	for _, f := range products {
 		if f.Get("metadata[pac.managed]") != "true" || f.Get("metadata[pac.key]") == "" {
@@ -60,7 +67,8 @@ func TestApply_httptest(t *testing.T) {
 	}
 	oneTime := 0
 	for _, f := range prices {
-		if f.Get("unit_amount") == "" || f.Get("metadata[pac.key]") == "" {
+		hasPrice := f.Get("unit_amount") != "" || f.Get("unit_amount_decimal") != "" || f.Get("billing_scheme") == "tiered"
+		if !hasPrice || f.Get("metadata[pac.key]") == "" {
 			t.Errorf("price missing required fields: %v", f)
 		}
 		if f.Get("recurring[interval]") == "" {
@@ -73,7 +81,7 @@ func TestApply_httptest(t *testing.T) {
 	if res.ProviderIDs["product:pro"] != "prod_new" {
 		t.Errorf("providerIds not recorded: %v", res.ProviderIDs)
 	}
-	if len(res.Applied) != 10 {
-		t.Errorf("applied changes: want 10 (4 products + 6 prices), got %d", len(res.Applied))
+	if len(res.Applied) != 14 {
+		t.Errorf("applied changes: want 14 (1 meter + 4 products + 9 prices), got %d", len(res.Applied))
 	}
 }

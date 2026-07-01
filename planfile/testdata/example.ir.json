@@ -22,7 +22,7 @@
   "products": {
     "enterprise": {
       "key": "product:enterprise",
-      "hash": "sha256:ad2ad5cfaa92eac8058a50a4d50f4d04840d04815b7c2eb96b550e3d991570e8",
+      "hash": "sha256:bd38c0852cc607faf8615cc54e62e9f7a418bf13e28141139b3102f5ef61bea7",
       "displayName": "Enterprise",
       "status": "active",
       "managedBy": "self",
@@ -49,6 +49,84 @@
         "sso": true
       },
       "prices": {
+        "apiCalls-overage-eur": {
+          "key": "product:enterprise:price:apiCalls-overage-eur",
+          "currency": "eur",
+          "taxInclusive": false,
+          "recurring": {
+            "interval": "month",
+            "usageType": "metered",
+            "meter": "apiCalls"
+          },
+          "versions": [
+            {
+              "v": 1,
+              "amount": 0,
+              "tiers": [
+                {
+                  "upTo": 100000,
+                  "amountDecimal": "0"
+                },
+                {
+                  "upTo": 600000,
+                  "amountDecimal": "1"
+                },
+                {
+                  "upTo": "inf",
+                  "amountDecimal": "0.5"
+                }
+              ],
+              "tiersMode": "graduated",
+              "hash": "sha256:49fbbd5c4ada267f35b5c611c7d8540ba005b8bc6905bb5510a72d8ad809f6aa",
+              "status": "current",
+              "providerIds": {
+                "stripe": {
+                  "status": "pending",
+                  "id": null
+                }
+              }
+            }
+          ]
+        },
+        "apiCalls-overage-usd": {
+          "key": "product:enterprise:price:apiCalls-overage-usd",
+          "currency": "usd",
+          "taxInclusive": false,
+          "recurring": {
+            "interval": "month",
+            "usageType": "metered",
+            "meter": "apiCalls"
+          },
+          "versions": [
+            {
+              "v": 1,
+              "amount": 0,
+              "tiers": [
+                {
+                  "upTo": 100000,
+                  "amountDecimal": "0"
+                },
+                {
+                  "upTo": 600000,
+                  "amountDecimal": "1"
+                },
+                {
+                  "upTo": "inf",
+                  "amountDecimal": "0.5"
+                }
+              ],
+              "tiersMode": "graduated",
+              "hash": "sha256:5f8cbd52a55a85a7ea018618f92eab867af21f91d2d5e35a4c795388ed4c70a0",
+              "status": "current",
+              "providerIds": {
+                "stripe": {
+                  "status": "pending",
+                  "id": null
+                }
+              }
+            }
+          ]
+        },
         "monthly": {
           "key": "product:enterprise:price:monthly",
           "currency": "usd",
@@ -97,7 +175,7 @@
     },
     "free": {
       "key": "product:free",
-      "hash": "sha256:8556ea7d8209f23e2181a6420c53e73dbc7103875ab168c0fcc4dce480109b7b",
+      "hash": "sha256:58838eeee82e9e283a73ce9e31b52ced66d50eb81c2e0485295bef79654bb76e",
       "displayName": "Free",
       "status": "active",
       "managedBy": "self",
@@ -122,6 +200,28 @@
               "status": "current",
               "providerIds": {
                 "stripe": {
+                  "status": "pending",
+                  "id": null
+                }
+              }
+            }
+          ]
+        },
+        "monthly-br": {
+          "key": "product:free:price:monthly-br",
+          "currency": "brl",
+          "taxInclusive": false,
+          "recurring": {
+            "interval": "month"
+          },
+          "versions": [
+            {
+              "v": 1,
+              "amount": 0,
+              "hash": "sha256:aa6b8360422c793bd3b24f2f3f45b196346537d7400c5e96ec3229a0af309ff0",
+              "status": "current",
+              "providerIds": {
+                "paypal": {
                   "status": "pending",
                   "id": null
                 }
@@ -169,7 +269,7 @@
     },
     "pro": {
       "key": "product:pro",
-      "hash": "sha256:cc5275baf5c9cef1cfafa813e66bc8cc66a0aa8474966747cda65334f62c4567",
+      "hash": "sha256:166b052a20b993fcc289ac445db8b3f1d1762b73dfa1e9b46075595dc5b1bcb1",
       "displayName": "Professional",
       "status": "active",
       "managedBy": "self",
@@ -218,6 +318,45 @@
             }
           ]
         },
+        "apiCalls-overage-usd": {
+          "key": "product:pro:price:apiCalls-overage-usd",
+          "currency": "usd",
+          "taxInclusive": false,
+          "recurring": {
+            "interval": "month",
+            "usageType": "metered",
+            "meter": "apiCalls"
+          },
+          "versions": [
+            {
+              "v": 1,
+              "amount": 0,
+              "tiers": [
+                {
+                  "upTo": 100000,
+                  "amountDecimal": "0"
+                },
+                {
+                  "upTo": 600000,
+                  "amountDecimal": "1"
+                },
+                {
+                  "upTo": "inf",
+                  "amountDecimal": "0.5"
+                }
+              ],
+              "tiersMode": "graduated",
+              "hash": "sha256:5f8cbd52a55a85a7ea018618f92eab867af21f91d2d5e35a4c795388ed4c70a0",
+              "status": "current",
+              "providerIds": {
+                "stripe": {
+                  "status": "pending",
+                  "id": null
+                }
+              }
+            }
+          ]
+        },
         "monthly": {
           "key": "product:pro:price:monthly",
           "currency": "usd",
@@ -233,28 +372,6 @@
               "status": "current",
               "providerIds": {
                 "stripe": {
-                  "status": "pending",
-                  "id": null
-                }
-              }
-            }
-          ]
-        },
-        "monthly-br": {
-          "key": "product:pro:price:monthly-br",
-          "currency": "brl",
-          "taxInclusive": false,
-          "recurring": {
-            "interval": "month"
-          },
-          "versions": [
-            {
-              "v": 1,
-              "amount": 9900,
-              "hash": "sha256:eba0712b6da76340d9cd5703b2a6a9c2ce762cba4f91492553d597ab37cd954c",
-              "status": "current",
-              "providerIds": {
-                "paypal": {
                   "status": "pending",
                   "id": null
                 }

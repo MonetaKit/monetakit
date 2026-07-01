@@ -32,6 +32,13 @@ product "free" {
     currency  = "usd"
     recurring = { interval = "month" }
   }
+
+  # Brazil is fanned out to PayPal via routing (currency brl); free tier, licensed.
+  price "monthly-br" {
+    amount    = 0
+    currency  = "brl"
+    recurring = { interval = "month" }
+  }
 }
 
 product "pro" {
@@ -60,13 +67,6 @@ product "pro" {
     amount    = 20000
     currency  = "usd"
     recurring = { interval = "year" }
-  }
-
-  # Brazil is fanned out to PayPal via routing (currency brl).
-  price "monthly-br" {
-    amount    = 9900
-    currency  = "brl"
-    recurring = { interval = "month" }
   }
 }
 

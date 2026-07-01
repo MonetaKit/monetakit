@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strconv"
 
 	"github.com/tmccombs/hcl2json/convert"
 )
@@ -135,6 +136,48 @@ func transform(root map[string]any) (IR, error) {
 			p.Prices[label] = lp
 		}
 
+		ir.Products[productKey] = p
+	}
+
+	// Sink metered-feature overage into metered overage prices (one per currency),
+	// so entitlement overage that was only declared now actually bills.
+	for productKey := range ir.Products {
+		p := ir.Products[productKey]
+		currencies := map[string]bool{}
+		for _, lp := range p.Prices {
+			currencies[lp.Currency] = true
+		}
+		for fname, entVal := range p.Entitlements {
+			feat, ok := ir.Features[fname]
+			if !ok || feat.Type != "meter" {
+				continue
+			}
+			ent, ok := entVal.(map[string]any)
+			if !ok {
+				continue
+			}
+			incl, hasI := ent["included"]
+			over, hasO := ent["overage"]
+			if !hasI || !hasO {
+				continue
+			}
+			for c := range currencies {
+				label := fname + "-overage-" + c
+				lp := LogicalPrice{
+					Key:       fmt.Sprintf("product:%s:price:%s", productKey, label),
+					Currency:  c,
+					Recurring: &Recurring{Interval: IntervalMonth, UsageType: "metered", Meter: fname},
+				}
+				ver := PriceVersion{
+					V: 1, Status: "current", TiersMode: "graduated",
+					Tiers:       overageTiers(toInt(incl), over),
+					ProviderIDs: bindingFor(c, ir.Routing),
+				}
+				ver.Hash = hashOf(priceHashInput(lp, ver))
+				lp.Versions = []PriceVersion{ver}
+				p.Prices[label] = lp
+			}
+		}
 		p.Hash = hashOf(map[string]any{
 			"displayName":  p.DisplayName,
 			"managedBy":    p.ManagedBy,
@@ -145,6 +188,39 @@ func transform(root map[string]any) (IR, error) {
 	}
 
 	return ir, nil
+}
+
+// overageTiers builds graduated tiers for a metered overage price: the included
+// quota is a free tier, then the overage pricing (offset by included).
+func overageTiers(included int, overage any) []PriceTier {
+	tiers := []PriceTier{{UpTo: included, AmountDecimal: "0"}}
+	switch o := overage.(type) {
+	case map[string]any: // { tiers: [...] } — entitlement tiers use camelCase upTo
+		arr, _ := o["tiers"].([]any)
+		for _, e := range arr {
+			m := asMap(e)
+			pt := PriceTier{AmountDecimal: decimalStr(m["amount"])}
+			if s, ok := m["upTo"].(string); ok {
+				pt.UpTo = s // "inf"
+			} else {
+				pt.UpTo = included + toInt(m["upTo"]) // overage units -> total usage
+			}
+			tiers = append(tiers, pt)
+		}
+	default: // flat per-unit overage price
+		tiers = append(tiers, PriceTier{UpTo: "inf", AmountDecimal: decimalStr(overage)})
+	}
+	return tiers
+}
+
+func decimalStr(v any) string {
+	switch n := v.(type) {
+	case float64:
+		return strconv.FormatFloat(n, 'g', -1, 64)
+	case int:
+		return strconv.Itoa(n)
+	}
+	return "0"
 }
 
 func parseTiers(v any) []PriceTier {

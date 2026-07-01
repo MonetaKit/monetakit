@@ -74,10 +74,10 @@ func TestProviderBindingsPending(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v := ir.Products["pro"].Prices["monthly-br"].Versions[0]
+	v := ir.Products["free"].Prices["monthly-br"].Versions[0]
 	b, ok := v.ProviderIDs["paypal"]
 	if !ok {
-		t.Fatalf("pro/monthly-br (brl) should bind paypal (routing), got %v", v.ProviderIDs)
+		t.Fatalf("free/monthly-br (brl) should bind paypal (routing), got %v", v.ProviderIDs)
 	}
 	if b.Status != "pending" || b.ID != nil {
 		t.Errorf("want {pending,nil}, got {%s,%v}", b.Status, b.ID)
