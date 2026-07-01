@@ -3,27 +3,625 @@ version: 2
 interactions:
     - id: 0
       request:
-        method: GET
-        url: https://api.stripe.com/v1/products?limit=100
-        headers: {}
+        proto: HTTP/1.1
+        proto_major: 1
+        proto_minor: 1
+        content_length: 0
+        transfer_encoding: []
+        trailer: {}
+        host: api.stripe.com
+        remote_addr: ""
+        request_uri: ""
         body: ""
+        form: {}
+        headers: {}
+        url: https://api.stripe.com/v1/products?limit=100
+        method: GET
       response:
-        status: 200 OK
-        code: 200
+        proto: HTTP/2.0
+        proto_major: 2
+        proto_minor: 0
+        transfer_encoding: []
+        trailer: {}
+        content_length: -1
+        uncompressed: false
+        body: |-
+            {
+              "object": "list",
+              "data": [
+                {
+                  "id": "prod_UnyrneRETQfzOQ",
+                  "object": "product",
+                  "active": true,
+                  "attributes": [],
+                  "created": 1782907560,
+                  "default_price": null,
+                  "description": "Usage-based add-on",
+                  "features": [],
+                  "images": [],
+                  "livemode": false,
+                  "marketing_features": [],
+                  "metadata": {
+                    "created_by": "monetakit-demo"
+                  },
+                  "name": "Metered API Calls",
+                  "package_dimensions": null,
+                  "shippable": null,
+                  "statement_descriptor": null,
+                  "tax_code": null,
+                  "tax_details": null,
+                  "type": "service",
+                  "unit_label": null,
+                  "updated": 1782907560,
+                  "url": null
+                },
+                {
+                  "id": "prod_UnyreNO41MCK2s",
+                  "object": "product",
+                  "active": true,
+                  "attributes": [],
+                  "created": 1782907559,
+                  "default_price": null,
+                  "description": "Contact sales",
+                  "features": [],
+                  "images": [],
+                  "livemode": false,
+                  "marketing_features": [],
+                  "metadata": {
+                    "created_by": "monetakit-demo"
+                  },
+                  "name": "Enterprise Plan",
+                  "package_dimensions": null,
+                  "shippable": null,
+                  "statement_descriptor": null,
+                  "tax_code": null,
+                  "tax_details": null,
+                  "type": "service",
+                  "unit_label": null,
+                  "updated": 1782907559,
+                  "url": null
+                },
+                {
+                  "id": "prod_UnyrTeTJ8FOW1F",
+                  "object": "product",
+                  "active": true,
+                  "attributes": [],
+                  "created": 1782907558,
+                  "default_price": null,
+                  "description": "Classic SaaS business tier",
+                  "features": [],
+                  "images": [],
+                  "livemode": false,
+                  "marketing_features": [],
+                  "metadata": {
+                    "created_by": "monetakit-demo"
+                  },
+                  "name": "Business Plan",
+                  "package_dimensions": null,
+                  "shippable": null,
+                  "statement_descriptor": null,
+                  "tax_code": null,
+                  "tax_details": null,
+                  "type": "service",
+                  "unit_label": null,
+                  "updated": 1782907558,
+                  "url": null
+                },
+                {
+                  "id": "prod_UnyrBDv7elgEmv",
+                  "object": "product",
+                  "active": true,
+                  "attributes": [],
+                  "created": 1782907556,
+                  "default_price": null,
+                  "description": "Classic SaaS pro tier",
+                  "features": [],
+                  "images": [],
+                  "livemode": false,
+                  "marketing_features": [],
+                  "metadata": {
+                    "created_by": "monetakit-demo"
+                  },
+                  "name": "Pro Plan",
+                  "package_dimensions": null,
+                  "shippable": null,
+                  "statement_descriptor": null,
+                  "tax_code": null,
+                  "tax_details": null,
+                  "type": "service",
+                  "unit_label": null,
+                  "updated": 1782907556,
+                  "url": null
+                },
+                {
+                  "id": "prod_UnyrocFOu31rd9",
+                  "object": "product",
+                  "active": true,
+                  "attributes": [],
+                  "created": 1782907555,
+                  "default_price": null,
+                  "description": "Classic SaaS free tier",
+                  "features": [],
+                  "images": [],
+                  "livemode": false,
+                  "marketing_features": [],
+                  "metadata": {
+                    "created_by": "monetakit-demo"
+                  },
+                  "name": "Starter",
+                  "package_dimensions": null,
+                  "shippable": null,
+                  "statement_descriptor": null,
+                  "tax_code": null,
+                  "tax_details": null,
+                  "type": "service",
+                  "unit_label": null,
+                  "updated": 1782907555,
+                  "url": null
+                },
+                {
+                  "id": "prod_Unrzw3o6Zn7rNC",
+                  "object": "product",
+                  "active": true,
+                  "attributes": [],
+                  "created": 1782881991,
+                  "default_price": null,
+                  "description": null,
+                  "features": [],
+                  "images": [],
+                  "livemode": false,
+                  "marketing_features": [],
+                  "metadata": {
+                    "pac.key": "plan:pro",
+                    "pac.managed": "true"
+                  },
+                  "name": "Pro",
+                  "package_dimensions": null,
+                  "shippable": null,
+                  "statement_descriptor": null,
+                  "tax_code": null,
+                  "tax_details": null,
+                  "type": "service",
+                  "unit_label": null,
+                  "updated": 1782881991,
+                  "url": null
+                },
+                {
+                  "id": "prod_U5vvGhhfvpdXGr",
+                  "object": "product",
+                  "active": true,
+                  "attributes": [],
+                  "created": 1772748488,
+                  "default_price": null,
+                  "description": "Monthly subscription test",
+                  "features": [],
+                  "images": [],
+                  "livemode": false,
+                  "marketing_features": [],
+                  "metadata": {},
+                  "name": "Basic Plan",
+                  "package_dimensions": null,
+                  "shippable": null,
+                  "statement_descriptor": null,
+                  "tax_code": null,
+                  "tax_details": null,
+                  "type": "service",
+                  "unit_label": null,
+                  "updated": 1772748488,
+                  "url": null
+                },
+                {
+                  "id": "prod_U5vMpIAJhEAH1X",
+                  "object": "product",
+                  "active": true,
+                  "attributes": [],
+                  "created": 1772746363,
+                  "default_price": "price_1T7jVfDDjyb9rlv8e959LfSQ",
+                  "description": null,
+                  "features": [],
+                  "images": [],
+                  "livemode": false,
+                  "marketing_features": [],
+                  "metadata": {},
+                  "name": "Basic",
+                  "package_dimensions": null,
+                  "shippable": null,
+                  "statement_descriptor": null,
+                  "tax_code": "txcd_10103001",
+                  "tax_details": {
+                    "performance_location": null,
+                    "tax_code": "txcd_10103001"
+                  },
+                  "type": "service",
+                  "unit_label": null,
+                  "updated": 1772746363,
+                  "url": null
+                }
+              ],
+              "has_more": false,
+              "url": "/v1/products"
+            }
         headers:
+            Access-Control-Allow-Credentials:
+                - "true"
+            Access-Control-Allow-Methods:
+                - GET, HEAD, PUT, PATCH, POST, DELETE
+            Access-Control-Allow-Origin:
+                - '*'
+            Access-Control-Expose-Headers:
+                - Request-Id, Stripe-Manage-Version, Stripe-Should-Retry, X-Stripe-External-Auth-Required, X-Stripe-Privileged-Session-Required
+            Access-Control-Max-Age:
+                - "300"
+            Cache-Control:
+                - no-cache, no-store
+            Content-Security-Policy:
+                - base-uri 'none'; default-src 'none'; form-action 'none'; frame-ancestors 'none'; img-src 'self'; script-src 'self' 'report-sample'; style-src 'self'; worker-src 'none'; upgrade-insecure-requests; report-uri https://q.stripe.com/csp-violation?q=nY7rZfG429cwj_NIgrzYnhJGl7hQE40HNvGtsSEBdXC4iJByWBKjOwG2GdrQYE-kv9f6u5UnwfJJvxeL; report-to csp
             Content-Type:
                 - application/json
-        body: '{"object":"list","data":[{"id":"prod_pro","name":"Professional","active":true},{"id":"prod_basic","name":"Basic","active":true}]}'
+            Date:
+                - Wed, 01 Jul 2026 12:10:46 GMT
+            Report-To:
+                - '{"group":"csp","max_age":8640,"endpoints":[{"url":"https://q.stripe.com/csp-report-v2?q=nY7rZfG429cwj_NIgrzYnhJGl7hQE40HNvGtsSEBdXC4iJByWBKjOwG2GdrQYE-kv9f6u5UnwfJJvxeL&t=1"}],"include_subdomains":true}'
+            Reporting-Endpoints:
+                - csp="https://q.stripe.com/csp-report-v2?q=nY7rZfG429cwj_NIgrzYnhJGl7hQE40HNvGtsSEBdXC4iJByWBKjOwG2GdrQYE-kv9f6u5UnwfJJvxeL&t=1"
+            Request-Id:
+                - req_JPsAtYjYLgh7C9
+            Server:
+                - nginx
+            Strict-Transport-Security:
+                - max-age=63072000; includeSubDomains; preload
+            Stripe-Version:
+                - "2022-08-01"
+            Vary:
+                - Origin
+            X-Stripe-Priority-Routing-Enabled:
+                - "true"
+            X-Stripe-Routing-Context-Priority-Tier:
+                - api-testmode
+            X-Wc:
+                - 3c3
+        status: 200 OK
+        code: 200
+        duration: 255.195613ms
     - id: 1
       request:
-        method: GET
-        url: https://api.stripe.com/v1/prices?limit=100
-        headers: {}
+        proto: HTTP/1.1
+        proto_major: 1
+        proto_minor: 1
+        content_length: 0
+        transfer_encoding: []
+        trailer: {}
+        host: api.stripe.com
+        remote_addr: ""
+        request_uri: ""
         body: ""
+        form: {}
+        headers: {}
+        url: https://api.stripe.com/v1/prices?limit=100
+        method: GET
       response:
-        status: 200 OK
-        code: 200
+        proto: HTTP/2.0
+        proto_major: 2
+        proto_minor: 0
+        transfer_encoding: []
+        trailer: {}
+        content_length: -1
+        uncompressed: false
+        body: |-
+            {
+              "object": "list",
+              "data": [
+                {
+                  "id": "price_1ToMtwDDjyb9rlv8i16Fhm52",
+                  "object": "price",
+                  "active": true,
+                  "billing_scheme": "per_unit",
+                  "created": 1782907560,
+                  "currency": "usd",
+                  "custom_unit_amount": null,
+                  "livemode": false,
+                  "lookup_key": null,
+                  "metadata": {
+                    "created_by": "monetakit-demo"
+                  },
+                  "nickname": "API Calls (metered)",
+                  "product": "prod_UnyrneRETQfzOQ",
+                  "recurring": {
+                    "aggregate_usage": null,
+                    "interval": "month",
+                    "interval_count": 1,
+                    "meter": null,
+                    "trial_period_days": null,
+                    "usage_type": "metered"
+                  },
+                  "tax_behavior": "unspecified",
+                  "tiers_mode": null,
+                  "transform_quantity": null,
+                  "type": "recurring",
+                  "unit_amount": null,
+                  "unit_amount_decimal": "0.1"
+                },
+                {
+                  "id": "price_1ToMtvDDjyb9rlv8ylqkYbQ7",
+                  "object": "price",
+                  "active": true,
+                  "billing_scheme": "per_unit",
+                  "created": 1782907559,
+                  "currency": "usd",
+                  "custom_unit_amount": null,
+                  "livemode": false,
+                  "lookup_key": null,
+                  "metadata": {
+                    "created_by": "monetakit-demo"
+                  },
+                  "nickname": "Business Annual",
+                  "product": "prod_UnyrTeTJ8FOW1F",
+                  "recurring": {
+                    "aggregate_usage": null,
+                    "interval": "year",
+                    "interval_count": 1,
+                    "meter": null,
+                    "trial_period_days": null,
+                    "usage_type": "licensed"
+                  },
+                  "tax_behavior": "unspecified",
+                  "tiers_mode": null,
+                  "transform_quantity": null,
+                  "type": "recurring",
+                  "unit_amount": 99000,
+                  "unit_amount_decimal": "99000"
+                },
+                {
+                  "id": "price_1ToMtuDDjyb9rlv8bWEwVGQk",
+                  "object": "price",
+                  "active": true,
+                  "billing_scheme": "per_unit",
+                  "created": 1782907558,
+                  "currency": "usd",
+                  "custom_unit_amount": null,
+                  "livemode": false,
+                  "lookup_key": null,
+                  "metadata": {
+                    "created_by": "monetakit-demo"
+                  },
+                  "nickname": "Business Monthly",
+                  "product": "prod_UnyrTeTJ8FOW1F",
+                  "recurring": {
+                    "aggregate_usage": null,
+                    "interval": "month",
+                    "interval_count": 1,
+                    "meter": null,
+                    "trial_period_days": null,
+                    "usage_type": "licensed"
+                  },
+                  "tax_behavior": "unspecified",
+                  "tiers_mode": null,
+                  "transform_quantity": null,
+                  "type": "recurring",
+                  "unit_amount": 9900,
+                  "unit_amount_decimal": "9900"
+                },
+                {
+                  "id": "price_1ToMttDDjyb9rlv8RA5ofhAN",
+                  "object": "price",
+                  "active": true,
+                  "billing_scheme": "per_unit",
+                  "created": 1782907557,
+                  "currency": "usd",
+                  "custom_unit_amount": null,
+                  "livemode": false,
+                  "lookup_key": null,
+                  "metadata": {
+                    "created_by": "monetakit-demo"
+                  },
+                  "nickname": "Pro Annual",
+                  "product": "prod_UnyrBDv7elgEmv",
+                  "recurring": {
+                    "aggregate_usage": null,
+                    "interval": "year",
+                    "interval_count": 1,
+                    "meter": null,
+                    "trial_period_days": null,
+                    "usage_type": "licensed"
+                  },
+                  "tax_behavior": "unspecified",
+                  "tiers_mode": null,
+                  "transform_quantity": null,
+                  "type": "recurring",
+                  "unit_amount": 29000,
+                  "unit_amount_decimal": "29000"
+                },
+                {
+                  "id": "price_1ToMttDDjyb9rlv8yOur2TU7",
+                  "object": "price",
+                  "active": true,
+                  "billing_scheme": "per_unit",
+                  "created": 1782907557,
+                  "currency": "usd",
+                  "custom_unit_amount": null,
+                  "livemode": false,
+                  "lookup_key": null,
+                  "metadata": {
+                    "created_by": "monetakit-demo"
+                  },
+                  "nickname": "Pro Monthly",
+                  "product": "prod_UnyrBDv7elgEmv",
+                  "recurring": {
+                    "aggregate_usage": null,
+                    "interval": "month",
+                    "interval_count": 1,
+                    "meter": null,
+                    "trial_period_days": null,
+                    "usage_type": "licensed"
+                  },
+                  "tax_behavior": "unspecified",
+                  "tiers_mode": null,
+                  "transform_quantity": null,
+                  "type": "recurring",
+                  "unit_amount": 2900,
+                  "unit_amount_decimal": "2900"
+                },
+                {
+                  "id": "price_1ToMtsDDjyb9rlv849wXDqTs",
+                  "object": "price",
+                  "active": true,
+                  "billing_scheme": "per_unit",
+                  "created": 1782907556,
+                  "currency": "usd",
+                  "custom_unit_amount": null,
+                  "livemode": false,
+                  "lookup_key": null,
+                  "metadata": {
+                    "created_by": "monetakit-demo"
+                  },
+                  "nickname": "Starter Monthly",
+                  "product": "prod_UnyrocFOu31rd9",
+                  "recurring": {
+                    "aggregate_usage": null,
+                    "interval": "month",
+                    "interval_count": 1,
+                    "meter": null,
+                    "trial_period_days": null,
+                    "usage_type": "licensed"
+                  },
+                  "tax_behavior": "unspecified",
+                  "tiers_mode": null,
+                  "transform_quantity": null,
+                  "type": "recurring",
+                  "unit_amount": 0,
+                  "unit_amount_decimal": "0"
+                },
+                {
+                  "id": "price_1ToGFYDDjyb9rlv8OS44gxbS",
+                  "object": "price",
+                  "active": true,
+                  "billing_scheme": "per_unit",
+                  "created": 1782881992,
+                  "currency": "usd",
+                  "custom_unit_amount": null,
+                  "livemode": false,
+                  "lookup_key": null,
+                  "metadata": {
+                    "pac.key": "plan:pro:price:US",
+                    "pac.managed": "true",
+                    "pac.version": "1"
+                  },
+                  "nickname": null,
+                  "product": "prod_Unrzw3o6Zn7rNC",
+                  "recurring": {
+                    "aggregate_usage": null,
+                    "interval": "month",
+                    "interval_count": 1,
+                    "meter": null,
+                    "trial_period_days": null,
+                    "usage_type": "licensed"
+                  },
+                  "tax_behavior": "unspecified",
+                  "tiers_mode": null,
+                  "transform_quantity": null,
+                  "type": "recurring",
+                  "unit_amount": 2000,
+                  "unit_amount_decimal": "2000"
+                },
+                {
+                  "id": "price_1T7k4HDDjyb9rlv80wRjd2wX",
+                  "object": "price",
+                  "active": true,
+                  "billing_scheme": "per_unit",
+                  "created": 1772748509,
+                  "currency": "usd",
+                  "custom_unit_amount": null,
+                  "livemode": false,
+                  "lookup_key": null,
+                  "metadata": {},
+                  "nickname": null,
+                  "product": "prod_U5vvGhhfvpdXGr",
+                  "recurring": {
+                    "aggregate_usage": null,
+                    "interval": "month",
+                    "interval_count": 1,
+                    "meter": null,
+                    "trial_period_days": null,
+                    "usage_type": "licensed"
+                  },
+                  "tax_behavior": "unspecified",
+                  "tiers_mode": null,
+                  "transform_quantity": null,
+                  "type": "recurring",
+                  "unit_amount": 1500,
+                  "unit_amount_decimal": "1500"
+                },
+                {
+                  "id": "price_1T7jVfDDjyb9rlv8e959LfSQ",
+                  "object": "price",
+                  "active": true,
+                  "billing_scheme": "per_unit",
+                  "created": 1772746363,
+                  "currency": "usd",
+                  "custom_unit_amount": null,
+                  "livemode": false,
+                  "lookup_key": null,
+                  "metadata": {},
+                  "nickname": null,
+                  "product": "prod_U5vMpIAJhEAH1X",
+                  "recurring": {
+                    "aggregate_usage": null,
+                    "interval": "month",
+                    "interval_count": 1,
+                    "meter": null,
+                    "trial_period_days": null,
+                    "usage_type": "licensed"
+                  },
+                  "tax_behavior": "exclusive",
+                  "tiers_mode": null,
+                  "transform_quantity": null,
+                  "type": "recurring",
+                  "unit_amount": 10000,
+                  "unit_amount_decimal": "10000"
+                }
+              ],
+              "has_more": false,
+              "url": "/v1/prices"
+            }
         headers:
+            Access-Control-Allow-Credentials:
+                - "true"
+            Access-Control-Allow-Methods:
+                - GET, HEAD, PUT, PATCH, POST, DELETE
+            Access-Control-Allow-Origin:
+                - '*'
+            Access-Control-Expose-Headers:
+                - Request-Id, Stripe-Manage-Version, Stripe-Should-Retry, X-Stripe-External-Auth-Required, X-Stripe-Privileged-Session-Required
+            Access-Control-Max-Age:
+                - "300"
+            Cache-Control:
+                - no-cache, no-store
+            Content-Security-Policy:
+                - base-uri 'none'; default-src 'none'; form-action 'none'; frame-ancestors 'none'; img-src 'self'; script-src 'self' 'report-sample'; style-src 'self'; worker-src 'none'; upgrade-insecure-requests; report-uri https://q.stripe.com/csp-violation?q=nY7rZfG429cwj_NIgrzYnhJGl7hQE40HNvGtsSEBdXC4iJByWBKjOwG2GdrQYE-kv9f6u5UnwfJJvxeL; report-to csp
             Content-Type:
                 - application/json
-        body: '{"object":"list","data":[{"id":"price_pro_usd","product":"prod_pro","currency":"usd","unit_amount":2000,"active":true},{"id":"price_basic_usd","product":"prod_basic","currency":"usd","unit_amount":0,"active":true}]}'
+            Date:
+                - Wed, 01 Jul 2026 12:10:47 GMT
+            Report-To:
+                - '{"group":"csp","max_age":8640,"endpoints":[{"url":"https://q.stripe.com/csp-report-v2?q=nY7rZfG429cwj_NIgrzYnhJGl7hQE40HNvGtsSEBdXC4iJByWBKjOwG2GdrQYE-kv9f6u5UnwfJJvxeL&t=1"}],"include_subdomains":true}'
+            Reporting-Endpoints:
+                - csp="https://q.stripe.com/csp-report-v2?q=nY7rZfG429cwj_NIgrzYnhJGl7hQE40HNvGtsSEBdXC4iJByWBKjOwG2GdrQYE-kv9f6u5UnwfJJvxeL&t=1"
+            Request-Id:
+                - req_dmqBSy0AbcrOIl
+            Server:
+                - nginx
+            Strict-Transport-Security:
+                - max-age=63072000; includeSubDomains; preload
+            Stripe-Version:
+                - "2022-08-01"
+            Vary:
+                - Origin
+            X-Stripe-Priority-Routing-Enabled:
+                - "true"
+            X-Stripe-Routing-Context-Priority-Tier:
+                - api-testmode
+            X-Wc:
+                - 3c3
+        status: 200 OK
+        code: 200
+        duration: 198.197372ms

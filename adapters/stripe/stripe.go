@@ -124,11 +124,13 @@ func (a *Adapter) Read() (adapterkit.CanonicalState, error) {
 			ManagedBy:   "provider",
 			Prices:      map[string]planfile.LogicalPrice{},
 		}
+		// Key live prices by their Stripe price id: a product can have several
+		// prices in the same currency (e.g. monthly + annual), so currency is not
+		// a unique key. Desired<->live matching happens via providerIds anyway.
 		for _, pr := range byProduct[prod.ID] {
-			region := strings.ToUpper(pr.Currency)
 			id := pr.ID
-			plan.Prices[region] = planfile.LogicalPrice{
-				Key:      fmt.Sprintf("plan:%s:price:%s", prod.ID, region),
+			plan.Prices[pr.ID] = planfile.LogicalPrice{
+				Key:      fmt.Sprintf("plan:%s:price:%s", prod.ID, pr.ID),
 				Currency: pr.Currency,
 				Versions: []planfile.PriceVersion{{
 					V:      1,

@@ -4,9 +4,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/monetakit/monetakit/planfile"
 )
 
-// Canned Stripe list responses.
+// Canned Stripe list responses (hand-authored, for the deterministic unit test).
 const productsJSON = `{"object":"list","data":[
   {"id":"prod_pro","name":"Professional","active":true},
   {"id":"prod_basic","name":"Basic","active":true}
@@ -17,7 +19,34 @@ const pricesJSON = `{"object":"list","data":[
   {"id":"price_basic_usd","product":"prod_basic","currency":"usd","unit_amount":0,"active":true}
 ]}`
 
-// assertRead is the shared oracle for the Read() tests.
+func hasAmount(p planfile.Plan, amount int) bool {
+	for _, lp := range p.Prices {
+		if lp.Versions[0].Amount == amount {
+			return true
+		}
+	}
+	return false
+}
+
+func hasStripeID(p planfile.Plan, id string) bool {
+	for _, lp := range p.Prices {
+		if b := lp.Versions[0].ProviderIDs["stripe"]; b.ID != nil && *b.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func findByName(state map[string]planfile.Plan, name string) *planfile.Plan {
+	for _, p := range state {
+		if p.DisplayName == name {
+			pp := p
+			return &pp
+		}
+	}
+	return nil
+}
+
 func assertRead(t *testing.T, a *Adapter) {
 	t.Helper()
 	state, err := a.Read()
@@ -34,12 +63,11 @@ func assertRead(t *testing.T, a *Adapter) {
 	if pro.DisplayName != "Professional" {
 		t.Errorf("name: got %q", pro.DisplayName)
 	}
-	v := pro.Prices["USD"].Versions[0]
-	if v.Amount != 2000 {
-		t.Errorf("amount: got %d", v.Amount)
+	if !hasAmount(pro, 2000) {
+		t.Errorf("pro should have a 2000 price; got %v", pro.Prices)
 	}
-	if id := v.ProviderIDs["stripe"].ID; id == nil || *id != "price_pro_usd" {
-		t.Errorf("stripe id: got %v", v.ProviderIDs["stripe"])
+	if !hasStripeID(pro, "price_pro_usd") {
+		t.Errorf("pro should carry stripe price id; got %v", pro.Prices)
 	}
 }
 
