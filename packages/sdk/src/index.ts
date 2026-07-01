@@ -1,4 +1,10 @@
-// @monetakit/sdk — runtime entitlement checks. This TS impl is the reference;
-// Go/Ruby/PHP/Python SDKs are codegen'd from the IR schema and must pass the
-// shared conformance vectors so every language's check() agrees bit-for-bit.
-export * from "./entitlements";
+// @monetakit/sdk — runtime SDK: entitlement checks, checkout, and webhooks.
+// Framework-agnostic and edge-native (Web Crypto + fetch), so the same code runs
+// on Cloudflare Workers, Node, Bun and Deno — and under Next.js / Hono /
+// TanStack Start (all Web-standard Request/Response).
+//
+// The TS check() is the reference impl; Go/Python/… are kept in lock-step by the
+// shared conformance vectors.
+export * from "./entitlements.ts";
+export * from "./checkout.ts";
+export * from "./webhook.ts";
