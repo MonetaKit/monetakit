@@ -16,6 +16,8 @@ import (
 	"github.com/monetakit/monetakit/adapterkit"
 	"github.com/monetakit/monetakit/core"
 	"github.com/monetakit/monetakit/planfile"
+	stripesdk "github.com/stripe/stripe-go/v82"
+	stripeclient "github.com/stripe/stripe-go/v82/client"
 )
 
 const defaultBaseURL = "https://api.stripe.com"
@@ -644,26 +646,44 @@ func (a *Adapter) get(path string, out any) error {
 	return json.NewDecoder(resp.Body).Decode(out)
 }
 
-// ReportUsage sends metered-usage events to Stripe Billing Meters. Each event
-// references its meter by event_name (pac_<feature>) and maps to a customer via
-// stripe_customer_id; Identifier gives idempotent de-duplication.
+// stripeClient builds the official stripe-go client over this adapter's HTTP
+// client and base URL, so go-vcr / httptest still drive it. Errors from it are
+// typed (*stripe.Error). Stripe is our first-class PSP: the SDK is the standard.
+func (a *Adapter) stripeClient() *stripeclient.API {
+	cfg := &stripesdk.BackendConfig{
+		HTTPClient: a.http,
+		URL:        stripesdk.String(a.baseURL),
+		// We surface errors ourselves (typed); silence stripe-go's own stderr logger.
+		LeveledLogger: &stripesdk.LeveledLogger{Level: stripesdk.LevelNull},
+	}
+	return stripeclient.New(a.apiKey, &stripesdk.Backends{
+		API:     stripesdk.GetBackendWithConfig(stripesdk.APIBackend, cfg),
+		Connect: stripesdk.GetBackendWithConfig(stripesdk.ConnectBackend, cfg),
+		Uploads: stripesdk.GetBackendWithConfig(stripesdk.UploadsBackend, cfg),
+	})
+}
+
+// ReportUsage sends metered-usage events to Stripe Billing Meters (stripe-go).
+// Each event references its meter by event_name (pac_<feature>) and maps to a
+// customer via stripe_customer_id; Identifier gives idempotent de-duplication.
 func (a *Adapter) ReportUsage(events []adapterkit.UsageEvent) error {
+	sc := a.stripeClient()
 	for _, e := range events {
-		form := url.Values{}
-		form.Set("event_name", meterEventName("feature:"+e.Feature))
-		form.Set("payload[value]", strconv.Itoa(e.Quantity))
-		form.Set("payload[stripe_customer_id]", e.Customer)
+		params := &stripesdk.BillingMeterEventParams{
+			EventName: stripesdk.String(meterEventName("feature:" + e.Feature)),
+			Payload: map[string]string{
+				"value":              strconv.Itoa(e.Quantity),
+				"stripe_customer_id": e.Customer,
+			},
+		}
 		if e.Identifier != "" {
-			form.Set("identifier", e.Identifier)
+			params.Identifier = stripesdk.String(e.Identifier)
 		}
 		if e.Timestamp > 0 {
-			form.Set("timestamp", strconv.FormatInt(e.Timestamp, 10))
+			params.Timestamp = stripesdk.Int64(e.Timestamp)
 		}
-		var out struct {
-			Identifier string `json:"identifier"`
-		}
-		if err := a.post("/v1/billing/meter_events", form, &out); err != nil {
-			return err
+		if _, err := sc.BillingMeterEvents.New(params); err != nil {
+			return fmt.Errorf("stripe: report usage for %q: %w", e.Customer, err)
 		}
 	}
 	return nil

@@ -5,6 +5,7 @@ go 1.26
 require (
 	github.com/rogpeppe/go-internal v1.15.0
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
+	github.com/stripe/stripe-go/v82 v82.5.1
 	github.com/tmccombs/hcl2json v0.6.9
 	gopkg.in/dnaeon/go-vcr.v3 v3.2.0
 )
