@@ -17,6 +17,7 @@ import (
 	"github.com/monetakit/monetakit/planfile"
 	stripesdk "github.com/stripe/stripe-go/v82"
 	stripeclient "github.com/stripe/stripe-go/v82/client"
+	"github.com/stripe/stripe-go/v82/webhook"
 )
 
 const defaultBaseURL = "https://api.stripe.com"
@@ -683,8 +684,82 @@ func (a *Adapter) ReportUsage(events []adapterkit.UsageEvent) error {
 	return nil
 }
 
+// ParseWebhook verifies a Stripe webhook signature (stripe-go/webhook, HMAC +
+// replay tolerance) and normalizes the event. The subscription's price carries
+// our pac.key metadata, so we resolve the logical price key straight from the
+// event — no extra API call.
+func (a *Adapter) ParseWebhook(payload []byte, signature, secret string) (adapterkit.WebhookEvent, error) {
+	// The endpoint's API version is set by the user's Stripe config and needn't
+	// match stripe-go's pin; we read only stable fields, so tolerate a mismatch.
+	ev, err := webhook.ConstructEventWithOptions(payload, signature, secret,
+		webhook.ConstructEventOptions{IgnoreAPIVersionMismatch: true})
+	if err != nil {
+		return adapterkit.WebhookEvent{}, fmt.Errorf("stripe: webhook verification: %w", err)
+	}
+	out := adapterkit.WebhookEvent{Type: "ignored", Raw: string(ev.Type)}
+
+	switch ev.Type {
+	case "checkout.session.completed":
+		var s stripesdk.CheckoutSession
+		if err := json.Unmarshal(ev.Data.Raw, &s); err != nil {
+			return out, err
+		}
+		out.Type = "subscribed"
+		out.Customer = customerID(s.Customer)
+		if s.Subscription != nil {
+			out.SubscriptionID = s.Subscription.ID
+		}
+
+	case "customer.subscription.updated", "customer.subscription.deleted":
+		var s stripesdk.Subscription
+		if err := json.Unmarshal(ev.Data.Raw, &s); err != nil {
+			return out, err
+		}
+		out.Type = "updated"
+		if ev.Type == "customer.subscription.deleted" {
+			out.Type = "canceled"
+		}
+		out.Customer = customerID(s.Customer)
+		out.SubscriptionID = s.ID
+		out.PriceKey = subscriptionPriceKey(&s)
+
+	case "invoice.payment_failed":
+		var inv stripesdk.Invoice
+		if err := json.Unmarshal(ev.Data.Raw, &inv); err != nil {
+			return out, err
+		}
+		out.Type = "payment_failed"
+		out.Customer = customerID(inv.Customer)
+	}
+	return out, nil
+}
+
+func customerID(c *stripesdk.Customer) string {
+	if c != nil {
+		return c.ID
+	}
+	return ""
+}
+
+// subscriptionPriceKey returns our logical price key from the subscription's
+// first item price pac.key metadata (empty if the price is unmanaged).
+func subscriptionPriceKey(s *stripesdk.Subscription) string {
+	if s.Items == nil {
+		return ""
+	}
+	for _, it := range s.Items.Data {
+		if it.Price != nil {
+			if k := it.Price.Metadata["pac.key"]; k != "" {
+				return k
+			}
+		}
+	}
+	return ""
+}
+
 // Compile-time proof the adapter satisfies the contract.
 var (
 	_ adapterkit.PaymentProvider = (*Adapter)(nil)
 	_ adapterkit.UsageReporter   = (*Adapter)(nil)
+	_ adapterkit.WebhookParser   = (*Adapter)(nil)
 )

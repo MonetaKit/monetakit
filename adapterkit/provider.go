@@ -109,6 +109,25 @@ type UsageReporter interface {
 	ReportUsage(events []UsageEvent) error
 }
 
+// WebhookEvent is a PSP webhook normalized to MonetaKit terms — enough for an app
+// to update its own subscriptions table. PriceKey is our logical key (resolved
+// from the price's pac.key metadata) when the PSP includes it.
+type WebhookEvent struct {
+	Type           string `json:"type"` // subscribed | updated | canceled | payment_failed | ignored
+	Raw            string `json:"raw"`  // original PSP event type
+	Customer       string `json:"customer,omitempty"`
+	SubscriptionID string `json:"subscriptionId,omitempty"`
+	PriceKey       string `json:"priceKey,omitempty"`
+}
+
+// WebhookParser verifies a PSP webhook's signature and normalizes it. Optional —
+// callers type-assert. Signature verification is security-critical, so adapters
+// should use the PSP's official verification (e.g. stripe-go/webhook), never roll
+// their own crypto.
+type WebhookParser interface {
+	ParseWebhook(payload []byte, signature, secret string) (WebhookEvent, error)
+}
+
 // PaymentProvider is implemented by every adapter. Don't freeze this interface
 // until a second PSP (PayPal) has forced out the Stripe-isms (Rule of Three).
 type PaymentProvider interface {
