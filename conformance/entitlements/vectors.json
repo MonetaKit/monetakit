@@ -1,0 +1,33 @@
+{
+  "description": "check(plan, customer, feature) -> CheckResult. Every SDK must reproduce these.",
+  "vectors": [
+    {
+      "name": "boolean feature granted",
+      "entitlements": { "sso": true },
+      "usage": {},
+      "feature": "sso",
+      "expect": { "allowed": true }
+    },
+    {
+      "name": "meter within included quota",
+      "entitlements": { "apiCalls": { "included": 100000 } },
+      "usage": { "apiCalls": 40000 },
+      "feature": "apiCalls",
+      "expect": { "allowed": true, "remaining": 60000 }
+    },
+    {
+      "name": "meter over quota with no overage is a hard cap",
+      "entitlements": { "apiCalls": 1000 },
+      "usage": { "apiCalls": 1500 },
+      "feature": "apiCalls",
+      "expect": { "allowed": false, "remaining": 0, "reason": "limit reached" }
+    },
+    {
+      "name": "meter over included but overage allowed",
+      "entitlements": { "apiCalls": { "included": 100000, "overage": 1 } },
+      "usage": { "apiCalls": 120000 },
+      "feature": "apiCalls",
+      "expect": { "allowed": true, "remaining": 0, "reason": "into overage" }
+    }
+  ]
+}
