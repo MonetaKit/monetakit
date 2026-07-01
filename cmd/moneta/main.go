@@ -64,6 +64,49 @@ func cmdCompile(args []string) {
 	}
 	fmt.Printf("compiled %s -> %s  (%d features, %d products, schema-valid)\n",
 		path, lock, len(ir.Features), len(ir.Products))
+	printCatalog(ir)
+}
+
+// printCatalog lists products/prices with human-readable amounts, so a mistake
+// (e.g. twd 100 = NT$1.00 when you meant NT$100) is visible before apply.
+func printCatalog(ir planfile.IR) {
+	pks := make([]string, 0, len(ir.Products))
+	for k := range ir.Products {
+		pks = append(pks, k)
+	}
+	sort.Strings(pks)
+	for _, pk := range pks {
+		p := ir.Products[pk]
+		fmt.Printf("  %s\n", p.Key)
+		labels := make([]string, 0, len(p.Prices))
+		for l := range p.Prices {
+			labels = append(labels, l)
+		}
+		sort.Strings(labels)
+		for _, l := range labels {
+			lp := p.Prices[l]
+			fmt.Printf("    %-18s %s\n", l, describePrice(lp))
+		}
+	}
+}
+
+func describePrice(lp planfile.LogicalPrice) string {
+	ver := lp.Versions[len(lp.Versions)-1]
+	cadence, meter := "one-time", ""
+	if lp.Recurring != nil {
+		cadence = "/" + string(lp.Recurring.Interval)
+		if lp.Recurring.UsageType == "metered" {
+			meter = "  (metered: " + lp.Recurring.Meter + ")"
+		}
+	}
+	switch {
+	case len(ver.Tiers) > 0:
+		return fmt.Sprintf("tiered x%d  %s%s", len(ver.Tiers), cadence, meter)
+	case ver.AmountDecimal != "":
+		return fmt.Sprintf("%s %s per unit  %s%s", ver.AmountDecimal, strings.ToUpper(lp.Currency), cadence, meter)
+	default:
+		return fmt.Sprintf("%s  %s%s", planfile.FormatAmount(ver.Amount, lp.Currency), cadence, meter)
+	}
 }
 
 // cmdPlan: compile the Planfile, then diff it against each provider's live state.

@@ -76,6 +76,9 @@ differs by currency:
 - Two-decimal (default): `amount = 2000, currency = "usd"` → **$20.00**.
 - **Zero-decimal** (jpy, krw, vnd, clp, …): `amount = 2000, currency = "jpy"` →
   **¥2000** (there is no "cents" — do NOT multiply by 100).
+- **Looks zero-decimal but isn't** (twd, isk, huf): written without cents in daily
+  use, but Stripe charges them as **two-decimal** — `amount = 10000, currency = "twd"`
+  → **NT$100.00**. `amount = 100` is only NT$1.00.
 
 The compiler rejects (fails loud): an unsupported currency; `amount` **and**
 `amount_decimal` both set; `amount` outside `[0, 99999999]`; `amount_decimal`
