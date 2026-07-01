@@ -81,6 +81,8 @@ func TestRead_httptest(t *testing.T) {
 			_, _ = w.Write([]byte(productsJSON))
 		case "/v1/prices":
 			_, _ = w.Write([]byte(pricesJSON))
+		case "/v1/billing/meters":
+			_, _ = w.Write([]byte(`{"object":"list","has_more":false,"data":[]}`))
 		default:
 			http.NotFound(w, r)
 		}

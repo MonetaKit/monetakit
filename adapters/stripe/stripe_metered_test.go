@@ -43,6 +43,8 @@ func TestImport_meteredRoundTrip(t *testing.T) {
 			_, _ = w.Write([]byte(meteredProductsJSON))
 		case "/v1/prices":
 			_, _ = w.Write([]byte(meteredPricesJSON))
+		case "/v1/billing/meters":
+			_, _ = w.Write([]byte(`{"object":"list","has_more":false,"data":[]}`))
 		default:
 			http.NotFound(w, r)
 		}

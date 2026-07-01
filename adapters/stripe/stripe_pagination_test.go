@@ -23,6 +23,8 @@ func TestRead_pagination(t *testing.T) {
 			}
 		case "/v1/prices":
 			_, _ = w.Write([]byte(`{"has_more":false,"data":[]}`))
+		case "/v1/billing/meters":
+			_, _ = w.Write([]byte(`{"has_more":false,"data":[]}`))
 		default:
 			http.NotFound(w, r)
 		}

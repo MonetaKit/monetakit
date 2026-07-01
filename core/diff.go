@@ -29,6 +29,13 @@ func Diff(provider string, desired planfile.IR, live adapterkit.CanonicalState) 
 			}
 			cur := lp.Versions[len(lp.Versions)-1]
 			want[lp.Key] = cur.Hash // the current price version
+
+			// A metered price needs its meter (a meter-type feature) on this PSP.
+			if lp.Recurring != nil && lp.Recurring.UsageType == "metered" {
+				if f, ok := desired.Features[lp.Recurring.Meter]; ok {
+					want[f.Key] = f.Hash
+				}
+			}
 		}
 	}
 
@@ -37,6 +44,9 @@ func Diff(provider string, desired planfile.IR, live adapterkit.CanonicalState) 
 		switch {
 		case !managed:
 			p.Changes = append(p.Changes, change(key, "create", provider, "create on "+provider))
+		case isMeter(key):
+			// meters are immutable and carry no hash — existence match => noop.
+			p.Changes = append(p.Changes, change(key, "noop", provider, ""))
 		case ref.Hash != hash:
 			typ := "update"
 			if isPrice(key) {
@@ -84,6 +94,7 @@ func change(key, typ, provider, detail string) adapterkit.PlanChange {
 }
 
 func isPrice(key string) bool { return strings.Contains(key, ":price:") }
+func isMeter(key string) bool { return strings.HasPrefix(key, "feature:") }
 
 func typeRank(t string) int {
 	switch t {

@@ -87,17 +87,47 @@ var errTODO = errors.New("stripe: not implemented")
 func (a *Adapter) Apply(desired planfile.IR, live adapterkit.CanonicalState, plan adapterkit.Plan) (adapterkit.ApplyResult, error) {
 	res := adapterkit.ApplyResult{ProviderIDs: map[string]string{}}
 
-	// Resolve product ids: start with existing managed products, add created ones.
+	// Resolve ids from existing managed objects.
 	product := map[string]string{}
+	meters := map[string]string{}
 	for k, ref := range live.Managed {
-		if !isPriceKey(k) {
+		switch {
+		case isMeterKey(k):
+			meters[k] = ref.ID
+		case !isPriceKey(k):
 			product[k] = ref.ID
+		}
+	}
+
+	// Pass 0: meters — metered prices reference them, so create them first.
+	for _, c := range plan.Changes {
+		if !isMeterKey(c.Key) {
+			continue
+		}
+		f := findFeature(desired, c.Key)
+		if f == nil {
+			continue
+		}
+		switch c.Type {
+		case "create":
+			id, err := a.createMeter(*f)
+			if err != nil {
+				return res, err
+			}
+			meters[c.Key] = id
+			res.ProviderIDs[c.Key] = id
+			res.Applied = append(res.Applied, c)
+		case "update":
+			if id := live.Managed[c.Key].ID; id != "" {
+				meters[c.Key] = id
+				res.Applied = append(res.Applied, c)
+			}
 		}
 	}
 
 	// Pass 1: products (create or update metadata).
 	for _, c := range plan.Changes {
-		if isPriceKey(c.Key) {
+		if isPriceKey(c.Key) || isMeterKey(c.Key) {
 			continue
 		}
 		prod := findProduct(desired, c.Key)
@@ -148,7 +178,13 @@ func (a *Adapter) Apply(desired planfile.IR, live adapterkit.CanonicalState, pla
 				version = 2
 			}
 		}
-		id, err := a.createPrice(prodID, lp.Key, ver.Amount, lp.Currency, lp.Recurring, version, ver.Hash)
+		meterID := ""
+		if lp.Recurring != nil && lp.Recurring.UsageType == "metered" {
+			if meterID = meters["feature:"+lp.Recurring.Meter]; meterID == "" {
+				return res, fmt.Errorf("stripe: metered price %s references unknown meter %q", lp.Key, lp.Recurring.Meter)
+			}
+		}
+		id, err := a.createPrice(prodID, *lp, ver, meterID, version)
 		if err != nil {
 			return res, err
 		}
@@ -178,9 +214,12 @@ func (a *Adapter) Apply(desired planfile.IR, live adapterkit.CanonicalState, pla
 			continue
 		}
 		var err error
-		if isPriceKey(c.Key) {
+		switch {
+		case isMeterKey(c.Key):
+			err = a.archiveMeter(ref.ID)
+		case isPriceKey(c.Key):
 			err = a.archivePrice(ref.ID)
-		} else {
+		default:
 			err = a.archiveProduct(ref.ID)
 		}
 		if err != nil {
@@ -210,23 +249,56 @@ func (a *Adapter) updateProduct(id, key, hash string) error {
 	return a.post("/v1/products/"+id, form, &p)
 }
 
-// createPrice creates a subscription price when recurring != nil, otherwise a
-// one-time price.
-func (a *Adapter) createPrice(productID, key string, amount int, currency string, recurring *planfile.Recurring, version int, hash string) (string, error) {
+// createPrice creates a price for one version: recurring or one-time; licensed
+// or metered; per-unit (integer or fractional) or tiered. meterID is the
+// resolved Stripe meter for a metered price.
+func (a *Adapter) createPrice(productID string, lp planfile.LogicalPrice, ver planfile.PriceVersion, meterID string, pacVersion int) (string, error) {
 	form := url.Values{}
 	form.Set("product", productID)
-	form.Set("currency", currency)
-	form.Set("unit_amount", strconv.Itoa(amount))
-	if recurring != nil {
-		if !recurring.Interval.Valid() {
-			return "", fmt.Errorf("stripe: invalid recurring interval %q", recurring.Interval)
+	form.Set("currency", lp.Currency)
+
+	if r := lp.Recurring; r != nil {
+		if !r.Interval.Valid() {
+			return "", fmt.Errorf("stripe: invalid recurring interval %q", r.Interval)
 		}
-		form.Set("recurring[interval]", string(recurring.Interval))
-		if recurring.Count > 1 {
-			form.Set("recurring[interval_count]", strconv.Itoa(recurring.Count))
+		form.Set("recurring[interval]", string(r.Interval))
+		if r.Count > 1 {
+			form.Set("recurring[interval_count]", strconv.Itoa(r.Count))
+		}
+		if r.UsageType == "metered" {
+			form.Set("recurring[usage_type]", "metered")
+			form.Set("recurring[meter]", meterID)
 		}
 	}
-	pacMeta(form, key, hash, version)
+
+	switch {
+	case len(ver.Tiers) > 0:
+		form.Set("billing_scheme", "tiered")
+		form.Set("tiers_mode", ver.TiersMode)
+		for i, t := range ver.Tiers {
+			p := fmt.Sprintf("tiers[%d]", i)
+			switch v := t.UpTo.(type) {
+			case string:
+				form.Set(p+"[up_to]", v) // "inf"
+			case int:
+				form.Set(p+"[up_to]", strconv.Itoa(v))
+			case float64:
+				form.Set(p+"[up_to]", strconv.Itoa(int(v)))
+			}
+			if t.AmountDecimal != "" {
+				form.Set(p+"[unit_amount_decimal]", t.AmountDecimal)
+			}
+			if t.FlatAmount > 0 {
+				form.Set(p+"[flat_amount]", strconv.Itoa(t.FlatAmount))
+			}
+		}
+	case ver.AmountDecimal != "":
+		form.Set("unit_amount_decimal", ver.AmountDecimal)
+	default:
+		form.Set("unit_amount", strconv.Itoa(ver.Amount))
+	}
+
+	pacMeta(form, lp.Key, ver.Hash, pacVersion)
 	var pr stripePrice
 	if err := a.post("/v1/prices", form, &pr); err != nil {
 		return "", err
@@ -283,6 +355,55 @@ func (a *Adapter) post(path string, form url.Values, out any) error {
 }
 
 func isPriceKey(key string) bool { return strings.Contains(key, ":price:") }
+func isMeterKey(key string) bool { return strings.HasPrefix(key, "feature:") }
+
+func findFeature(ir planfile.IR, key string) *planfile.Feature {
+	for _, f := range ir.Features {
+		if f.Key == key {
+			ff := f
+			return &ff
+		}
+	}
+	return nil
+}
+
+// Stripe Billing Meters don't accept metadata, so a managed meter is identified
+// by a deterministic event_name (pac_<feature>) instead of pac.* tags.
+func meterEventName(featureKey string) string {
+	return "pac_" + strings.TrimPrefix(featureKey, "feature:")
+}
+
+func meterFeatureKey(eventName string) (string, bool) {
+	if !strings.HasPrefix(eventName, "pac_") {
+		return "", false
+	}
+	return "feature:" + strings.TrimPrefix(eventName, "pac_"), true
+}
+
+// createMeter creates a Stripe Billing Meter from a meter-type feature. Stripe
+// aggregations are sum|count|last (max is not supported, so it falls back to sum).
+func (a *Adapter) createMeter(f planfile.Feature) (string, error) {
+	agg := f.Aggregation
+	if agg != "sum" && agg != "count" && agg != "last" {
+		agg = "sum"
+	}
+	form := url.Values{}
+	form.Set("display_name", strings.TrimPrefix(f.Key, "feature:"))
+	form.Set("event_name", meterEventName(f.Key))
+	form.Set("default_aggregation[formula]", agg)
+	form.Set("value_settings[event_payload_key]", "value")
+	var m stripeMeter
+	if err := a.post("/v1/billing/meters", form, &m); err != nil {
+		return "", err
+	}
+	return m.ID, nil
+}
+
+// archiveMeter deactivates a meter (meters can't be deleted, only deactivated).
+func (a *Adapter) archiveMeter(id string) error {
+	var m stripeMeter
+	return a.post("/v1/billing/meters/"+id+"/deactivate", url.Values{}, &m)
+}
 
 func findProduct(ir planfile.IR, key string) *planfile.Product {
 	for _, p := range ir.Products {
@@ -340,6 +461,12 @@ type stripeTier struct {
 	FlatAmount        *int    `json:"flat_amount"`
 }
 
+type stripeMeter struct {
+	ID        string `json:"id"`
+	EventName string `json:"event_name"`
+	Status    string `json:"status"` // active | inactive
+}
+
 // Read lists Stripe products and prices and maps them into CanonicalState.
 // Region is keyed by currency for now (Stripe has no region concept) — import
 // will map currency->region via config later.
@@ -359,6 +486,10 @@ func (a *Adapter) Read() (adapterkit.CanonicalState, error) {
 	if err != nil {
 		return state, err
 	}
+	meters, err := listAll(a, "/v1/billing/meters", func(m stripeMeter) string { return m.ID })
+	if err != nil {
+		return state, err
+	}
 
 	// Objects tagged pac.managed=true are ours; index them by logical key.
 	addManaged := func(meta map[string]string, id string) {
@@ -374,6 +505,11 @@ func (a *Adapter) Read() (adapterkit.CanonicalState, error) {
 	}
 	for _, p := range prices {
 		addManaged(p.Metadata, p.ID)
+	}
+	for _, m := range meters {
+		if k, ok := meterFeatureKey(m.EventName); ok {
+			state.Managed[k] = adapterkit.ManagedRef{ID: m.ID} // meters carry no hash
+		}
 	}
 
 	byProduct := map[string][]stripePrice{}
