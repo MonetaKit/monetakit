@@ -84,3 +84,43 @@ func TestCompile_metered(t *testing.T) {
 		t.Errorf("metered product hash not stable across round-trip: %s vs %s", h1, h2)
 	}
 }
+
+// TestMeterAggregation: aggregation is aligned to Stripe's meter formula (sum|count|last).
+func TestMeterAggregation(t *testing.T) {
+	mk := func(agg string) string {
+		return `
+feature "m" {
+  type        = "meter"
+  aggregation = "` + agg + `"
+  unit        = "call"
+}
+product "p" {
+  price "x" {
+    amount   = 100
+    currency = "usd"
+  }
+}
+routing { usd = "stripe" }
+provider "stripe" { mode = "test" }`
+	}
+	p := filepath.Join(t.TempDir(), "count")
+	if err := os.WriteFile(p, []byte(mk("count")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ir, err := Compile([]string{p})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateIR(ir); err != nil {
+		t.Errorf("count must be valid (Stripe meter formula): %v", err)
+	}
+
+	p2 := filepath.Join(t.TempDir(), "max")
+	if err := os.WriteFile(p2, []byte(mk("max")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ir2, _ := Compile([]string{p2})
+	if err := ValidateIR(ir2); err == nil {
+		t.Error("max must be rejected — aligned to sum|count|last")
+	}
+}

@@ -38,7 +38,7 @@
         "key": { "type": "string", "pattern": "^feature:[A-Za-z][A-Za-z0-9_]*$" },
         "hash": { "$ref": "#/$defs/Hash" },
         "type": { "enum": ["boolean", "seat", "meter"] },
-        "aggregation": { "enum": ["sum", "max", "last"] },
+        "aggregation": { "enum": ["sum", "count", "last"] },
         "unit": { "type": "string" }
       },
       "allOf": [

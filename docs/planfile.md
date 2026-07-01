@@ -8,7 +8,7 @@ never silently dropped. A complete annotated example: [`examples/reference/Planf
 
 ```hcl
 feature "<name>" { type = "boolean" | "seat" | "meter"
-                   aggregation = "sum" | "max" | "last"   # meter only
+                   aggregation = "sum" | "count" | "last"   # meter only
                    unit = "<unit>" }                       # meter only
 
 product "<slug>" {

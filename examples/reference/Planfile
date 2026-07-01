@@ -12,7 +12,7 @@ feature "seats" {
 
 feature "apiCalls" {
   type        = "meter" # meter features are billable via usage
-  aggregation = "sum"   # sum | max | last
+  aggregation = "sum"   # sum | count | last
   unit        = "call"
 }
 

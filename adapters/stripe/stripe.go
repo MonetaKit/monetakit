@@ -378,7 +378,7 @@ func meterFeatureKey(eventName string) (string, bool) {
 }
 
 // createMeter creates a Stripe Billing Meter from a meter-type feature. Stripe
-// aggregations are sum|count|last (max is not supported, so it falls back to sum).
+// aggregation formula is sum|count|last (anything else falls back to sum).
 func (a *Adapter) createMeter(f planfile.Feature) (string, error) {
 	agg := f.Aggregation
 	if agg != "sum" && agg != "count" && agg != "last" {
