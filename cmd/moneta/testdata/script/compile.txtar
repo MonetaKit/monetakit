@@ -1,0 +1,47 @@
+# moneta compile produces a schema-valid lock file
+exec moneta compile Planfile
+stdout 'schema-valid'
+exists planfile.lock.json
+grep '"version": 1' planfile.lock.json
+grep 'plan:pro' planfile.lock.json
+
+# no args prints usage
+exec moneta
+stdout 'usage:'
+
+# unknown command exits non-zero
+! exec moneta wat
+stderr 'unknown command'
+
+-- Planfile --
+feature "seats" {
+  type = "seat"
+}
+
+plan "pro" {
+  name       = "Pro"
+  managed_by = "self"
+
+  entitlements = {
+    seats = 5
+  }
+
+  price "US" {
+    amount   = 2000
+    currency = "usd"
+  }
+
+  billing {
+    phases = [
+      { kind = "recurring", every = { count = 1, unit = "month" }, timing = "advance", amount = 2000 },
+    ]
+  }
+}
+
+routing {
+  US = "stripe"
+}
+
+provider "stripe" {
+  mode = "test"
+}
