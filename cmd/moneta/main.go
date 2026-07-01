@@ -124,7 +124,16 @@ func describePrice(lp planfile.LogicalPrice) string {
 
 // cmdPlan: compile the Planfile, then diff it against each provider's live state.
 func cmdPlan(args []string) {
-	path := planfilePath(args)
+	jsonOut := false
+	var rest []string
+	for _, a := range args {
+		if a == "--json" {
+			jsonOut = true
+		} else {
+			rest = append(rest, a)
+		}
+	}
+	path := planfilePath(rest)
 	ir, err := planfile.Compile([]string{path})
 	if err != nil {
 		die(err)
@@ -138,29 +147,45 @@ func cmdPlan(args []string) {
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	fmt.Printf("planning %s across %d provider(s): %v\n\n", path, len(names), names)
 
+	// --json keeps stdout pure: human notes go to stderr, the plan array to stdout.
+	info := os.Stdout
+	if jsonOut {
+		info = os.Stderr
+	} else {
+		fmt.Printf("planning %s across %d provider(s): %v\n\n", path, len(names), names)
+	}
+
+	var outputs []core.PlanOutput
 	for _, name := range names {
 		prov := providerFor(name)
 		if prov == nil {
-			fmt.Printf("%s: adapter not bundled — skipped\n\n", name)
+			fmt.Fprintf(info, "%s: adapter not bundled — skipped\n\n", name)
 			continue
 		}
 		if problems := adapterkit.Negotiate(ir, prov); len(problems) > 0 {
-			fmt.Printf("%s: %d compatibility problem(s):\n", name, len(problems))
+			fmt.Fprintf(info, "%s: %d compatibility problem(s):\n", name, len(problems))
 			for _, p := range problems {
-				fmt.Printf("  ! %s\n", p)
+				fmt.Fprintf(info, "  ! %s\n", p)
 			}
-			fmt.Println()
+			fmt.Fprintln(info)
 		}
 		live, err := prov.Read()
 		if err != nil {
-			fmt.Printf("%s: read failed: %v\n\n", name, err)
+			fmt.Fprintf(info, "%s: read failed: %v\n\n", name, err)
 			continue
 		}
-		fmt.Println(core.FormatWith(core.Diff(name, ir, live), func(key string) string {
-			return priceDesc(ir, key)
-		}))
+		plan := core.Diff(name, ir, live)
+		if jsonOut {
+			outputs = append(outputs, core.PlanJSON(plan, ir))
+		} else {
+			fmt.Println(core.FormatWith(plan, func(key string) string { return priceDesc(ir, key) }))
+		}
+	}
+
+	if jsonOut {
+		out, _ := json.MarshalIndent(outputs, "", "  ")
+		fmt.Println(string(out))
 	}
 }
 
@@ -449,7 +474,7 @@ func usage() {
 
 usage:
   moneta compile   compile a Planfile to planfile.lock.json (schema-validated)
-  moneta plan      diff your Planfile against each PSP's live state
+  moneta plan      diff your Planfile against each PSP's live state (--json for machine-readable)
   moneta apply     apply changes (with existing-subscriber migration semantics)
   moneta import    import an existing PSP catalog into a Planfile
   moneta usage     report a metered-usage event (--customer --feature --qty [--id])`)
