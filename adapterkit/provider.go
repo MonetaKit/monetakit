@@ -93,6 +93,22 @@ type ManagedRef struct {
 	Version int    `json:"version,omitempty"`
 }
 
+// UsageEvent is a single metered-usage report for a customer.
+type UsageEvent struct {
+	Feature    string `json:"feature"`              // meter-type feature (short name)
+	Customer   string `json:"customer"`             // PSP customer id
+	Quantity   int    `json:"quantity"`             // amount of usage
+	Identifier string `json:"identifier,omitempty"` // idempotency / dedup key
+	Timestamp  int64  `json:"timestamp,omitempty"`  // unix seconds; 0 = now
+}
+
+// UsageReporter is an optional capability: adapters that support usage metering
+// implement it. Callers type-assert (not every PSP meters), so it stays off the
+// core PaymentProvider interface.
+type UsageReporter interface {
+	ReportUsage(events []UsageEvent) error
+}
+
 // PaymentProvider is implemented by every adapter. Don't freeze this interface
 // until a second PSP (PayPal) has forced out the Stripe-isms (Rule of Three).
 type PaymentProvider interface {

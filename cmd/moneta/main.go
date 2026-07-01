@@ -33,6 +33,8 @@ func main() {
 		cmdApply(os.Args[2:])
 	case "import":
 		cmdImport(os.Args[2:])
+	case "usage":
+		cmdUsage(os.Args[2:])
 	case "-h", "--help", "help":
 		usage()
 	default:
@@ -287,6 +289,52 @@ func cmdImport(args []string) {
 	fmt.Printf("imported from %s -> %s\n", from, out)
 }
 
+// cmdUsage: report a metered-usage event to a PSP.
+//
+//	moneta usage --customer cus_x --feature apiCalls --qty 5 [--id key] [--provider stripe]
+func cmdUsage(args []string) {
+	from, customer, feature, id := "stripe", "", "", ""
+	qty := 0
+	for i := 0; i < len(args); i++ {
+		next := func() string {
+			if i+1 < len(args) {
+				i++
+				return args[i]
+			}
+			return ""
+		}
+		switch args[i] {
+		case "--provider":
+			from = next()
+		case "--customer":
+			customer = next()
+		case "--feature":
+			feature = next()
+		case "--qty":
+			qty, _ = strconv.Atoi(next())
+		case "--id":
+			id = next()
+		}
+	}
+	if customer == "" || feature == "" {
+		die(fmt.Errorf("usage: --customer and --feature are required"))
+	}
+	prov := providerFor(from)
+	if prov == nil {
+		die(fmt.Errorf("no bundled adapter for provider %q", from))
+	}
+	reporter, ok := prov.(adapterkit.UsageReporter)
+	if !ok {
+		die(fmt.Errorf("provider %q does not support usage reporting", from))
+	}
+	if err := reporter.ReportUsage([]adapterkit.UsageEvent{
+		{Feature: feature, Customer: customer, Quantity: qty, Identifier: id},
+	}); err != nil {
+		die(err)
+	}
+	fmt.Printf("reported %d %s for %s via %s\n", qty, feature, customer, from)
+}
+
 func providerFor(name string) adapterkit.PaymentProvider {
 	switch name {
 	case "stripe":
@@ -328,5 +376,6 @@ usage:
   moneta compile   compile a Planfile to planfile.lock.json (schema-validated)
   moneta plan      diff your Planfile against each PSP's live state
   moneta apply     apply changes (with existing-subscriber migration semantics)
-  moneta import    import an existing PSP catalog into a Planfile`)
+  moneta import    import an existing PSP catalog into a Planfile
+  moneta usage     report a metered-usage event (--customer --feature --qty [--id])`)
 }
