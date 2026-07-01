@@ -1,0 +1,13 @@
+{
+  "name": "monetakit-workspace",
+  "private": true,
+  "version": "0.0.0",
+  "description": "MonetaKit monorepo — pricing & subscriptions as code, PSP-agnostic.",
+  "workspaces": [
+    "packages/*"
+  ],
+  "devDependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1"
+  }
+}

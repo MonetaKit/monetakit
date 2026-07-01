@@ -1,0 +1,27 @@
+# Go build output
+/moneta
+/planfiled
+/bin/
+/dist/
+*.test
+*.out
+
+# Node / Bun
+node_modules/
+.turbo/
+*.tsbuildinfo
+.pnp.*
+
+# MonetaKit local state / lockfile cache
+.planfile/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
