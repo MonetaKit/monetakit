@@ -39,7 +39,7 @@ func TestApply_httptest(t *testing.T) {
 	// Empty live state -> every stripe-routed entity is a create.
 	plan := core.Diff("stripe", ir, adapterkit.CanonicalState{})
 
-	res, err := New(WithBaseURL(srv.URL), WithAPIKey("sk_test_x")).Apply(ir, plan)
+	res, err := New(WithBaseURL(srv.URL), WithAPIKey("sk_test_x")).Apply(ir, adapterkit.CanonicalState{}, plan)
 	if err != nil {
 		t.Fatalf("Apply: %v", err)
 	}

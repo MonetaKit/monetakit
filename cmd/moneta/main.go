@@ -122,14 +122,17 @@ func cmdApply(args []string) {
 			fmt.Printf("%s: read failed: %v\n", name, err)
 			continue
 		}
-		res, err := prov.Apply(ir, prov.Diff(ir, live))
+		res, err := prov.Apply(ir, live, prov.Diff(ir, live))
 		if err != nil {
 			fmt.Printf("%s: apply failed: %v\n", name, err)
 			continue
 		}
 		fmt.Printf("%s: applied %d change(s)\n", name, len(res.Applied))
 		for _, c := range res.Applied {
-			fmt.Printf("  + %-30s %s\n", c.Key, res.ProviderIDs[c.Key])
+			fmt.Printf("  %s %-30s %s\n", symbolFor(c.Type), c.Key, res.ProviderIDs[c.Key])
+		}
+		for _, m := range res.Migrations {
+			fmt.Printf("  migrated %s: %s -> %s (%s)\n", m.Key, m.FromID, m.ToID, m.Policy)
 		}
 	}
 }
@@ -140,6 +143,19 @@ func providerFor(name string) adapterkit.PaymentProvider {
 		return stripe.New()
 	default:
 		return nil
+	}
+}
+
+func symbolFor(t string) string {
+	switch t {
+	case "create":
+		return "+"
+	case "new_version", "update":
+		return "~"
+	case "archive":
+		return "-"
+	default:
+		return " "
 	}
 }
 

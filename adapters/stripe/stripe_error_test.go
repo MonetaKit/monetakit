@@ -32,7 +32,7 @@ func TestApply_httpError(t *testing.T) {
 		t.Fatal(err)
 	}
 	plan := core.Diff("stripe", ir, adapterkit.CanonicalState{})
-	if _, err := New(WithBaseURL(srv.URL), WithAPIKey("x")).Apply(ir, plan); err == nil {
+	if _, err := New(WithBaseURL(srv.URL), WithAPIKey("x")).Apply(ir, adapterkit.CanonicalState{}, plan); err == nil {
 		t.Error("expected an error when Stripe returns 400 during Apply")
 	}
 }

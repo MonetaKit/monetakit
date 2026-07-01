@@ -73,34 +73,55 @@ func (a *Adapter) Diff(desired planfile.IR, live adapterkit.CanonicalState) adap
 
 var errTODO = errors.New("stripe: not implemented")
 
-// Apply executes a plan's create changes: it creates products (for plan keys)
-// then prices (for price keys), tagging each with pac.* metadata so subsequent
-// plans see them as managed. new_version / update / archive are not yet handled.
-func (a *Adapter) Apply(desired planfile.IR, plan adapterkit.Plan) (adapterkit.ApplyResult, error) {
+// Apply executes a plan against Stripe: create/update products, then create
+// prices — including immutable new_version changes (create a new price, archive
+// the old one, grandfathering existing subscribers). Objects are tagged with
+// pac.* metadata so later plans see them as managed. Archive-of-plans is TODO.
+func (a *Adapter) Apply(desired planfile.IR, live adapterkit.CanonicalState, plan adapterkit.Plan) (adapterkit.ApplyResult, error) {
 	res := adapterkit.ApplyResult{ProviderIDs: map[string]string{}}
-	product := map[string]string{} // plan logical key -> created Stripe product id
 
-	// Pass 1: products.
+	// Resolve product ids: start with existing managed products, add created ones.
+	product := map[string]string{}
+	for k, ref := range live.Managed {
+		if !isPriceKey(k) {
+			product[k] = ref.ID
+		}
+	}
+
+	// Pass 1: products (create or update metadata).
 	for _, c := range plan.Changes {
-		if c.Type != "create" || isPriceKey(c.Key) {
+		if isPriceKey(c.Key) {
 			continue
 		}
 		pl := findPlan(desired, c.Key)
 		if pl == nil {
 			continue
 		}
-		id, err := a.createProduct(pl.Key, pl.DisplayName, pl.Hash)
-		if err != nil {
-			return res, err
+		switch c.Type {
+		case "create":
+			id, err := a.createProduct(pl.Key, pl.DisplayName, pl.Hash)
+			if err != nil {
+				return res, err
+			}
+			product[pl.Key] = id
+			res.ProviderIDs[pl.Key] = id
+			res.Applied = append(res.Applied, c)
+		case "update":
+			id := live.Managed[c.Key].ID
+			if id == "" {
+				continue
+			}
+			if err := a.updateProduct(id, pl.Key, pl.Hash); err != nil {
+				return res, err
+			}
+			res.ProviderIDs[pl.Key] = id
+			res.Applied = append(res.Applied, c)
 		}
-		product[pl.Key] = id
-		res.ProviderIDs[pl.Key] = id
-		res.Applied = append(res.Applied, c)
 	}
 
-	// Pass 2: prices (need their product's id from pass 1).
+	// Pass 2: prices (create / new_version) — need their product id from pass 1.
 	for _, c := range plan.Changes {
-		if c.Type != "create" || !isPriceKey(c.Key) {
+		if !isPriceKey(c.Key) || (c.Type != "create" && c.Type != "new_version") {
 			continue
 		}
 		pl, lp := findPrice(desired, c.Key)
@@ -109,21 +130,38 @@ func (a *Adapter) Apply(desired planfile.IR, plan adapterkit.Plan) (adapterkit.A
 		}
 		prodID := product[pl.Key]
 		if prodID == "" {
-			// Product already existed (managed) — resolving its live id is a
-			// later slice; skip for now.
-			continue
+			continue // product neither managed nor created — cannot attach a price
 		}
 		interval, count, ok := recurringOf(*pl)
 		if !ok {
 			continue
 		}
 		ver := lp.Versions[len(lp.Versions)-1]
-		id, err := a.createPrice(prodID, lp.Key, ver.Amount, lp.Currency, interval, count, ver.Hash)
+		old, hadOld := live.Managed[c.Key]
+		version := 1
+		if hadOld {
+			version = old.Version + 1
+			if version < 2 {
+				version = 2
+			}
+		}
+		id, err := a.createPrice(prodID, lp.Key, ver.Amount, lp.Currency, interval, count, version, ver.Hash)
 		if err != nil {
 			return res, err
 		}
 		res.ProviderIDs[lp.Key] = id
 		res.Applied = append(res.Applied, c)
+
+		// Immutable price change: archive the old price for new sales; existing
+		// subscribers stay on it (grandfather).
+		if c.Type == "new_version" && hadOld && old.ID != "" {
+			if err := a.archivePrice(old.ID); err != nil {
+				return res, err
+			}
+			res.Migrations = append(res.Migrations, adapterkit.Migration{
+				Key: c.Key, FromID: old.ID, ToID: id, Policy: "grandfather",
+			})
+		}
 	}
 	return res, nil
 }
@@ -131,9 +169,7 @@ func (a *Adapter) Apply(desired planfile.IR, plan adapterkit.Plan) (adapterkit.A
 func (a *Adapter) createProduct(key, name, hash string) (string, error) {
 	form := url.Values{}
 	form.Set("name", name)
-	form.Set("metadata[pac.key]", key)
-	form.Set("metadata[pac.managed]", "true")
-	form.Set("metadata[pac.hash]", hash)
+	pacMeta(form, key, hash, 0)
 	var p stripeProduct
 	if err := a.post("/v1/products", form, &p); err != nil {
 		return "", err
@@ -141,7 +177,15 @@ func (a *Adapter) createProduct(key, name, hash string) (string, error) {
 	return p.ID, nil
 }
 
-func (a *Adapter) createPrice(productID, key string, amount int, currency, interval string, count int, hash string) (string, error) {
+// updateProduct refreshes a managed product's pac.hash (Stripe products are mutable).
+func (a *Adapter) updateProduct(id, key, hash string) error {
+	form := url.Values{}
+	pacMeta(form, key, hash, 0)
+	var p stripeProduct
+	return a.post("/v1/products/"+id, form, &p)
+}
+
+func (a *Adapter) createPrice(productID, key string, amount int, currency, interval string, count, version int, hash string) (string, error) {
 	form := url.Values{}
 	form.Set("product", productID)
 	form.Set("currency", currency)
@@ -150,14 +194,29 @@ func (a *Adapter) createPrice(productID, key string, amount int, currency, inter
 	if count > 1 {
 		form.Set("recurring[interval_count]", strconv.Itoa(count))
 	}
-	form.Set("metadata[pac.key]", key)
-	form.Set("metadata[pac.managed]", "true")
-	form.Set("metadata[pac.hash]", hash)
+	pacMeta(form, key, hash, version)
 	var pr stripePrice
 	if err := a.post("/v1/prices", form, &pr); err != nil {
 		return "", err
 	}
 	return pr.ID, nil
+}
+
+// archivePrice deactivates a price for new sales; existing subscriptions keep it.
+func (a *Adapter) archivePrice(id string) error {
+	form := url.Values{}
+	form.Set("active", "false")
+	var pr stripePrice
+	return a.post("/v1/prices/"+id, form, &pr)
+}
+
+func pacMeta(form url.Values, key, hash string, version int) {
+	form.Set("metadata[pac.key]", key)
+	form.Set("metadata[pac.managed]", "true")
+	form.Set("metadata[pac.hash]", hash)
+	if version > 0 {
+		form.Set("metadata[pac.version]", strconv.Itoa(version))
+	}
 }
 
 func (a *Adapter) post(path string, form url.Values, out any) error {
@@ -258,7 +317,8 @@ func (a *Adapter) Read() (adapterkit.CanonicalState, error) {
 	addManaged := func(meta map[string]string, id string) {
 		if meta["pac.managed"] == "true" {
 			if k := meta["pac.key"]; k != "" {
-				state.Managed[k] = adapterkit.ManagedRef{ID: id, Hash: meta["pac.hash"]}
+				v, _ := strconv.Atoi(meta["pac.version"])
+				state.Managed[k] = adapterkit.ManagedRef{ID: id, Hash: meta["pac.hash"], Version: v}
 			}
 		}
 	}

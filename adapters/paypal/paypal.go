@@ -37,7 +37,7 @@ func (a *Adapter) Read() (adapterkit.CanonicalState, error) {
 func (a *Adapter) Diff(desired planfile.IR, live adapterkit.CanonicalState) adapterkit.Plan {
 	return adapterkit.Plan{Provider: "paypal"}
 }
-func (a *Adapter) Apply(desired planfile.IR, plan adapterkit.Plan) (adapterkit.ApplyResult, error) {
+func (a *Adapter) Apply(desired planfile.IR, live adapterkit.CanonicalState, plan adapterkit.Plan) (adapterkit.ApplyResult, error) {
 	return adapterkit.ApplyResult{}, errTODO
 }
 

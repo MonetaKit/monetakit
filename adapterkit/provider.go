@@ -55,6 +55,16 @@ type Plan struct {
 type ApplyResult struct {
 	Applied     []PlanChange      `json:"applied"`
 	ProviderIDs map[string]string `json:"providerIds"`
+	Migrations  []Migration       `json:"migrations,omitempty"`
+}
+
+// Migration records an immutable price version bump: the old object is retained
+// for existing subscribers (grandfather) while new customers get the new one.
+type Migration struct {
+	Key    string `json:"key"`
+	FromID string `json:"fromId"`
+	ToID   string `json:"toId"`
+	Policy string `json:"policy"` // grandfather (default)
 }
 
 // CanonicalState is the live catalog read back from a PSP, in IR terms.
@@ -68,11 +78,13 @@ type CanonicalState struct {
 	Managed map[string]ManagedRef `json:"managed,omitempty"`
 }
 
-// ManagedRef is a live provider object we manage: its id and content hash
-// (pac.hash), used to detect create / update / drift.
+// ManagedRef is a live provider object we manage: its id, content hash
+// (pac.hash) and version (pac.version), used to detect create / update / drift
+// and to mint the next immutable price version.
 type ManagedRef struct {
-	ID   string `json:"id"`
-	Hash string `json:"hash"`
+	ID      string `json:"id"`
+	Hash    string `json:"hash"`
+	Version int    `json:"version,omitempty"`
 }
 
 // PaymentProvider is implemented by every adapter. Don't freeze this interface
@@ -88,7 +100,7 @@ type PaymentProvider interface {
 	// Catalog reconcile (delegated only; self-managed PSPs are mostly no-ops).
 	Read() (CanonicalState, error)
 	Diff(desired planfile.IR, live CanonicalState) Plan
-	Apply(desired planfile.IR, plan Plan) (ApplyResult, error)
+	Apply(desired planfile.IR, live CanonicalState, plan Plan) (ApplyResult, error)
 }
 
 // Negotiate checks, at plan-time, that the IR only uses capabilities the target
