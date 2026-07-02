@@ -73,8 +73,85 @@ func (a *Adapter) Capabilities() adapterkit.Capabilities {
 
 // --- Layer 1 / catalog stubs (implemented incrementally) ---
 
+// Charge collects `amount` from a saved payment method off-session — the gateway
+// primitive the self-managed engine uses to bill a subscription period without
+// Stripe Billing. token is "customer" (charge the customer's default payment
+// method) or "customer:paymentMethod" (a specific saved method). A card decline
+// or authentication-required is a ChargeResult{Status:"failed"}, not a transport
+// error. IdempotencyKey makes a retried period-charge safe.
 func (a *Adapter) Charge(token string, amount adapterkit.Money, opts adapterkit.ChargeOpts) (adapterkit.ChargeResult, error) {
-	return adapterkit.ChargeResult{}, errTODO
+	customer, pm, ok := parseChargeToken(token)
+	if !ok {
+		return adapterkit.ChargeResult{}, fmt.Errorf("stripe: invalid charge token %q", token)
+	}
+	sc := a.stripeClient()
+
+	// Off-session PaymentIntents need an explicit payment method (Stripe won't
+	// auto-use the customer's default). Resolve it: the token's method, or the
+	// customer's default_payment_method when the token is customer-only.
+	if pm == "" {
+		cust, err := sc.Customers.Get(customer, nil)
+		if err != nil {
+			return adapterkit.ChargeResult{}, err
+		}
+		if cust.InvoiceSettings != nil && cust.InvoiceSettings.DefaultPaymentMethod != nil {
+			pm = cust.InvoiceSettings.DefaultPaymentMethod.ID
+		}
+		if pm == "" {
+			return adapterkit.ChargeResult{}, fmt.Errorf("stripe: customer %s has no default payment method (use %q)", customer, "customer:paymentMethod")
+		}
+	}
+
+	params := &stripesdk.PaymentIntentParams{
+		Amount:        stripesdk.Int64(int64(amount.Amount)),
+		Currency:      stripesdk.String(amount.Currency),
+		Customer:      stripesdk.String(customer),
+		PaymentMethod: stripesdk.String(pm),
+		OffSession:    stripesdk.Bool(true),
+		Confirm:       stripesdk.Bool(true),
+	}
+	if opts.Description != "" {
+		params.Description = stripesdk.String(opts.Description)
+	}
+	if opts.IdempotencyKey != "" {
+		params.SetIdempotencyKey(opts.IdempotencyKey)
+	}
+
+	pi, err := sc.PaymentIntents.New(params)
+	if err != nil {
+		// A decline / authentication-required is a business outcome, not a
+		// transport error — Stripe attaches the PaymentIntent to the error.
+		var se *stripesdk.Error
+		if errors.As(err, &se) && se.PaymentIntent != nil {
+			return adapterkit.ChargeResult{Status: "failed", ProviderRef: se.PaymentIntent.ID}, nil
+		}
+		return adapterkit.ChargeResult{}, err
+	}
+	return adapterkit.ChargeResult{Status: chargeStatus(pi.Status), ProviderRef: pi.ID}, nil
+}
+
+// parseChargeToken splits a charge token: "customer" or "customer:paymentMethod".
+func parseChargeToken(token string) (customer, paymentMethod string, ok bool) {
+	if token == "" {
+		return "", "", false
+	}
+	if i := strings.IndexByte(token, ':'); i >= 0 {
+		customer, paymentMethod = token[:i], token[i+1:]
+		return customer, paymentMethod, customer != ""
+	}
+	return token, "", true
+}
+
+// chargeStatus maps a Stripe PaymentIntent status to the neutral charge status.
+func chargeStatus(s stripesdk.PaymentIntentStatus) string {
+	switch s {
+	case stripesdk.PaymentIntentStatusSucceeded:
+		return "succeeded"
+	case stripesdk.PaymentIntentStatusRequiresPaymentMethod, stripesdk.PaymentIntentStatusCanceled:
+		return "failed"
+	default: // requires_action / requires_confirmation / processing / requires_capture
+		return "pending"
+	}
 }
 func (a *Adapter) Vault(paymentMethod any) (string, error) { return "", errTODO }
 func (a *Adapter) Diff(desired planfile.IR, live adapterkit.CanonicalState) adapterkit.Plan {
