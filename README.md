@@ -71,9 +71,17 @@ moneta drift            # out-of-band catalog-edit timeline (from the webhook dr
   - `check(catalog, customer, feature)` — the entitlement gate (reference impl; other languages
     validated by shared conformance vectors).
   - `createCheckout(...)`, `parseWebhook(...)` (signature-verified), `resolvePriceId(...)`.
+- **React bindings** — `@monetakit/react`: `<Gate feature="…">`, `useEntitlement`, `<PricingTable>`,
+  with feature names typed to your Planfile via `moneta codegen` (a mistyped feature is a compile error).
+- **Self-managed recurring engine** (`planfiled`) — run subscriptions on a pure gateway instead of
+  Stripe Billing (skip its ~0.5–0.8% fee): a durable queue claims each due period, rates it (per-unit /
+  graduated / volume / metered usage), charges the saved card **off-session**, and records it in an
+  idempotent ledger. Backends: **SQLite and Postgres** behind one conformance suite (Postgres uses
+  `FOR UPDATE SKIP LOCKED`; SQLite an atomic `UPDATE … RETURNING`).
 - **Drift detection.** Out-of-band edits in Stripe are caught **in real time** from webhooks
-  (Terraform can only poll), classified `display` (tolerable) vs `structural` (major impact),
-  appended to a versioned ledger, shown by `moneta drift`.
+  (Terraform can only poll), classified `display` (tolerable) vs `structural` — with the count of
+  **active subscriptions affected** as the major-impact indicator — appended to a versioned ledger,
+  shown by `moneta drift`.
 - **Versioned output contract.** `moneta plan --json` and the drift ledger conform to
   `schema/plan.schema.json` / `schema/drift.schema.json` (`formatVersion`, additive-only) — like
   Terraform's plan JSON, for CI / dashboards / other-language tooling.
@@ -106,8 +114,8 @@ Planfile ──(Go, the only HCL parser)──▶ compiled lock (JSON) ──▶
 
 | Layer | Language |
 |---|---|
-| `moneta` CLI + `stripe` adapter, `planfile` compiler, `adapterkit`, `core` | **Go** |
-| runtime SDK (`check` / `createCheckout` / `parseWebhook`) | **TypeScript** (reference; other langs via conformance) |
+| `moneta` CLI + `stripe` adapter, `planfile` compiler, `adapterkit`, `core`; the `planfiled` engine (`rating` / `engine` / `store` / `scheduler`) | **Go** |
+| runtime SDK (`check` / `createCheckout` / `parseWebhook`) + `@monetakit/react` | **TypeScript** (reference; other langs via conformance) |
 | `schema/` (IR, capabilities, **plan, drift** JSON Schema) | neutral, single source of truth |
 
 ## Monorepo layout
@@ -118,12 +126,18 @@ cmd/webhookd/     test-mode webhook receiver + real-time drift monitor
 planfile/         the Planfile format: IR, HCL compile/decompile, validate, currency/amount rules
 adapterkit/       PaymentProvider + optional UsageReporter / WebhookParser / DriftDetector
 adapters/stripe/  tier: core (stripe-go) — Read/Apply, meters, ParseWebhook, DetectDrift
-core/             diff/plan, plan --json + drift ledger, id-writeback, migration ledger
+core/             diff/plan, plan --json + drift ledger, id-writeback, migration ledger, affected-subs
 schema/           ir / capabilities / plan / drift  (versioned neutral contract)
+rating/           self-managed rater: per-unit / graduated / volume tiers + usage aggregation
+engine/           period processor: rate + off-session charge for one subscription period
+store/            durable queue + idempotent ledger — SQLite & Postgres (one conformance suite)
+scheduler/        the engine loop: claim due -> ProcessPeriod -> record
+cmd/planfiled/    the self-managed recurring engine daemon (SQLite/Postgres + HTTP + timer)
 packages/sdk/     @monetakit/sdk — check / checkout / webhook / catalog (+ conformance vectors)
-examples/         reference/Planfile, hono-cloudflare/  (compiled to planfile.lock.json)
+packages/react/   @monetakit/react — Gate / useEntitlement / PricingTable (types via moneta codegen)
+examples/         reference/Planfile, hono-cloudflare/, vite-react/  (compiled to planfile.lock.json)
 docs/             planfile/ (format), monetakit/ (product + output contract)
-website/planfile/ the planfile.dev docs site (Kura; pulls docs/planfile via content.sources)
+website/          planfile.dev + monetakit.dev docs sites (Kura; pull docs/ via content.sources)
 ```
 
 ## Adapter tiers
@@ -135,11 +149,11 @@ website/planfile/ the planfile.dev docs site (Kura; pulls docs/planfile via cont
 
 ## Roadmap
 
-- **Self-managed recurring engine** (`planfiled`) — durable scheduler, dunning, invoicing, so you can
-  run subscriptions on a pure gateway and skip Stripe Billing's ~0.5–0.8% fee. *(Not built yet.)*
+- **Dunning & invoicing** — retry failed ledger charges with backoff; emit invoices from the ledger.
+- **D1 store backend** — Cloudflare D1 behind the same store conformance (SQLite dialect over the
+  HTTP API / Workers binding).
 - **PayPal adapter** (Rule-of-Three for the `adapterkit` interface).
-- **`@monetakit/react`** — `<Gate>` / `useEntitlement` / `<PricingTable>` + feature-name types
-  generated from the Planfile.
-- **Affected-subscription impact** — surface active-subscription counts in `plan` / `drift`.
-- **Docs sites** — [monetakit.dev](https://monetakit.dev) (product) · [planfile.dev](https://planfile.dev)
-  (format). For now, see [`docs/`](docs/).
+- **More runtime targets** — Next.js / TanStack Start examples (the SDK already runs there).
+
+Docs: **[monetakit.dev](https://monetakit.dev)** (product) · **[planfile.dev](https://planfile.dev)**
+(format) — Kura sites in [`website/`](website/), sourced from [`docs/`](docs/).
