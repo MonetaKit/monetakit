@@ -1,3 +1,8 @@
+---
+title: JSON output format
+description: The versioned machine-readable contract for moneta plan --json and the drift ledger.
+---
+
 # JSON output format
 
 MonetaKit's machine-readable outputs are a **versioned contract** — like
@@ -9,8 +14,8 @@ Two documents, each with its JSON Schema:
 
 | Output | Schema | Produced by |
 | --- | --- | --- |
-| Plan | [`schema/plan.schema.json`](../../schema/plan.schema.json) | `moneta plan --json` |
-| Drift entry | [`schema/drift.schema.json`](../../schema/drift.schema.json) | the drift ledger (webhook-detected) |
+| Plan | [`schema/plan.schema.json`](../../../schema/plan.schema.json) | `moneta plan --json` |
+| Drift entry | [`schema/drift.schema.json`](../../../schema/drift.schema.json) | the drift ledger (webhook-detected) |
 
 ## Plan (`moneta plan --json`)
 

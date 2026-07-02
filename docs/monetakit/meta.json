@@ -1,0 +1,8 @@
+{
+  "tabs": [
+    { "title": "Guide", "pages": ["guide"] },
+    { "title": "CLI", "pages": ["cli"] },
+    { "title": "SDK", "pages": ["sdk"] },
+    { "title": "Reference", "pages": ["reference"] }
+  ]
+}
