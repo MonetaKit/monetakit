@@ -178,6 +178,7 @@ func cmdPlan(args []string) {
 			continue
 		}
 		plan := core.Diff(name, ir, live)
+		enrichAffected(prov, live, &plan)
 		if jsonOut {
 			outputs = append(outputs, core.PlanJSON(plan, ir))
 		} else {
@@ -389,6 +390,29 @@ func cmdImport(args []string) {
 		die(err)
 	}
 	fmt.Printf("imported from %s -> %s\n", from, out)
+}
+
+// enrichAffected fills PlanChange.AffectedSubscriptions for impactful changes
+// (new_version / archive on an existing price) when the provider can count active
+// subscriptions — the major-impact indicator shown in plan / plan --json.
+func enrichAffected(prov adapterkit.PaymentProvider, live adapterkit.CanonicalState, plan *adapterkit.Plan) {
+	sc, ok := prov.(adapterkit.SubscriptionCounter)
+	if !ok {
+		return
+	}
+	for i := range plan.Changes {
+		c := &plan.Changes[i]
+		if c.Type != "new_version" && c.Type != "archive" {
+			continue
+		}
+		id := live.Managed[c.Key].ID
+		if id == "" {
+			continue
+		}
+		if n, err := sc.CountActiveSubscriptions(id); err == nil {
+			c.AffectedSubscriptions = n
+		}
+	}
 }
 
 // cmdDrift: show the out-of-band catalog drift timeline (webhookd's --drift-ledger).

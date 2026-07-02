@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -821,10 +822,27 @@ func priceDrift(evType string, pr stripePrice, lock planfile.IR) adapterkit.Drif
 	return adapterkit.Drift{Kind: "none", Key: key, Object: pr.ID}
 }
 
+// CountActiveSubscriptions counts active subscriptions riding on a live price —
+// the major-impact indicator for a new_version/archive change. Stripe has no
+// count endpoint, so it paginates the (test-mode-small) result set.
+func (a *Adapter) CountActiveSubscriptions(priceID string) (int, error) {
+	subs, err := listAll(a, "/v1/subscriptions", func(s stripeSubRef) string { return s.ID },
+		"price="+url.QueryEscape(priceID), "status=active")
+	if err != nil {
+		return 0, err
+	}
+	return len(subs), nil
+}
+
+type stripeSubRef struct {
+	ID string `json:"id"`
+}
+
 // Compile-time proof the adapter satisfies the contract.
 var (
-	_ adapterkit.PaymentProvider = (*Adapter)(nil)
-	_ adapterkit.UsageReporter   = (*Adapter)(nil)
-	_ adapterkit.WebhookParser   = (*Adapter)(nil)
-	_ adapterkit.DriftDetector   = (*Adapter)(nil)
+	_ adapterkit.PaymentProvider     = (*Adapter)(nil)
+	_ adapterkit.UsageReporter       = (*Adapter)(nil)
+	_ adapterkit.WebhookParser       = (*Adapter)(nil)
+	_ adapterkit.DriftDetector       = (*Adapter)(nil)
+	_ adapterkit.SubscriptionCounter = (*Adapter)(nil)
 )

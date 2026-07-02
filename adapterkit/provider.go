@@ -147,6 +147,13 @@ type DriftDetector interface {
 	DetectDrift(payload []byte, signature, secret string, lock planfile.IR) (Drift, error)
 }
 
+// SubscriptionCounter reports how many active subscriptions ride on a live price
+// — the major-impact indicator for a new_version or archive change (MonetaKit's
+// analog of Terraform's "forces replacement"). Optional — type-assert.
+type SubscriptionCounter interface {
+	CountActiveSubscriptions(priceID string) (int, error)
+}
+
 // PaymentProvider is implemented by every adapter. Don't freeze this interface
 // until a second PSP (PayPal) has forced out the Stripe-isms (Rule of Three).
 type PaymentProvider interface {

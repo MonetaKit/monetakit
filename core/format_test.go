@@ -7,6 +7,21 @@ import (
 	"github.com/monetakit/monetakit/adapterkit"
 )
 
+func TestFormat_affectedSubscriptions(t *testing.T) {
+	p := adapterkit.Plan{Provider: "stripe", Changes: []adapterkit.PlanChange{
+		{Key: "product:pro:price:monthly", Type: "new_version", Detail: "content changed", AffectedSubscriptions: 3},
+		{Key: "product:pro:price:legacy", Type: "archive", Detail: "not in Planfile", AffectedSubscriptions: 0},
+	}}
+	out := Format(p)
+	if !strings.Contains(out, "⚠ 3 active subscription(s)") {
+		t.Errorf("expected major-impact warning on the new_version, got:\n%s", out)
+	}
+	// zero affected -> no warning noise
+	if strings.Contains(out, "⚠ 0") {
+		t.Errorf("should not warn when 0 subscriptions:\n%s", out)
+	}
+}
+
 func TestFormat(t *testing.T) {
 	p := adapterkit.Plan{Provider: "stripe", Changes: []adapterkit.PlanChange{
 		{Key: "product:free", Type: "create", Detail: "create on stripe"},

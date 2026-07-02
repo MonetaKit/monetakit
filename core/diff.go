@@ -137,6 +137,9 @@ func FormatWith(p adapterkit.Plan, annotate func(key string) string) string {
 		if c.Detail != "" {
 			parts = append(parts, c.Detail)
 		}
+		if c.AffectedSubscriptions > 0 {
+			parts = append(parts, fmt.Sprintf("⚠ %d active subscription(s)", c.AffectedSubscriptions))
+		}
 		if info := strings.Join(parts, "  "); info != "" {
 			fmt.Fprintf(&b, "  %s %-30s %s\n", symbol(c.Type), c.Key, info)
 		} else {
