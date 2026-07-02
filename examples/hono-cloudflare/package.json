@@ -5,6 +5,7 @@
   "scripts": {
     "sync": "moneta apply Planfile",
     "build:catalog": "moneta compile Planfile",
+    "codegen": "moneta codegen --out src/monetakit.gen.ts Planfile",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
   },

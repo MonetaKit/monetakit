@@ -17,7 +17,11 @@ code. Two commands:
 ```bash
 moneta apply Planfile     # sync products/prices/meters to Stripe (CI/deploy step)
 moneta compile Planfile   # emit planfile.lock.json (the catalog check() reads)
+moneta codegen Planfile   # emit monetakit.gen.ts (feature names typed to the Planfile)
 ```
+
+This example dogfoods `codegen`: [`src/index.ts`](./src/index.ts) types the `check`
+feature via the generated `Feature` union, so a mistyped feature is a compile error.
 
 ## 2. Install
 
@@ -65,16 +69,17 @@ the secret: `wrangler secret put STRIPE_WEBHOOK_SECRET`. Full route in
 
 Server enforces (`check` gates `/api/export.csv`); the client only renders UX.
 
-**Client (`@monetakit/react`, generated from the Planfile — planned):**
+**Client (`@monetakit/react`):**
 
 ```tsx
 <Gate feature="csvExport" fallback={<Upgrade />}> <ExportButton/> </Gate>
 const { allowed, remaining } = useEntitlement("seats");   // feature names are typed
-<PricingTable catalog={catalog} onSelect={(slug) => checkout(slug)} />
+<PricingTable>{(prices) => /* render */}</PricingTable>
 ```
 
-Until then, a 10-line hook over a server-provided entitlements snapshot does the
-same (UX only — the server still calls `check`).
+`moneta codegen` types `feature="…"` to your Planfile (a typo is a compile error) —
+the same `Feature` types this server example uses. The client only renders UX; the
+server stays authoritative via `check`.
 
 ## Portability
 
