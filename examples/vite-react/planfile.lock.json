@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "features": {
+    "csvExport": {
+      "key": "feature:csvExport",
+      "hash": "sha256:1dd16a7ea12f3ebe8c83fd56edf978d7e05bed0f09eebb91dc84137f2b3c02f6",
+      "type": "boolean"
+    },
+    "seats": {
+      "key": "feature:seats",
+      "hash": "sha256:ee723070349ffece567e2bfe61f5a563d15024a928054cdf57c992e0b4d8d75f",
+      "type": "seat"
+    }
+  },
+  "products": {
+    "free": {
+      "key": "product:free",
+      "hash": "sha256:ebd7945e9c76ad898a671ad3109d35f1b2ff995db615361f4e17337ce6b65fd8",
+      "displayName": "Free",
+      "status": "active",
+      "managedBy": "self",
+      "entitlements": {
+        "csvExport": false,
+        "seats": {
+          "included": 1
+        }
+      },
+      "prices": {}
+    },
+    "pro": {
+      "key": "product:pro",
+      "hash": "sha256:fc4f1a2c885144be4ffc5271ffec8754921942269d6ca636e1db89bb2f619c55",
+      "displayName": "Pro",
+      "status": "active",
+      "managedBy": "self",
+      "entitlements": {
+        "csvExport": true,
+        "seats": {
+          "included": 10
+        }
+      },
+      "prices": {
+        "monthly": {
+          "key": "product:pro:price:monthly",
+          "currency": "usd",
+          "taxInclusive": false,
+          "recurring": {
+            "interval": "month"
+          },
+          "versions": [
+            {
+              "v": 1,
+              "amount": 2000,
+              "hash": "sha256:6e70599d81e39f22debd7ae4414db3b327131f16b2c8f34ebdfee9ed19eb18ae",
+              "status": "current",
+              "providerIds": {
+                "stripe": {
+                  "status": "pending",
+                  "id": null
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "routing": {
+    "usd": "stripe"
+  },
+  "providers": {
+    "stripe": {
+      "mode": "test"
+    }
+  }
+}

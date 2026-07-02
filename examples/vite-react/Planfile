@@ -1,0 +1,20 @@
+feature "csvExport" { type = "boolean" }
+feature "seats"     { type = "seat" }
+
+product "free" {
+  name         = "Free"
+  entitlements = { csvExport = false, seats = { included = 1 } }
+}
+
+product "pro" {
+  name         = "Pro"
+  entitlements = { csvExport = true, seats = { included = 10 } }
+  price "monthly" {
+    amount    = 2000
+    currency  = "usd"
+    recurring = { interval = "month" }
+  }
+}
+
+routing { usd = "stripe" }
+provider "stripe" { mode = "test" }
