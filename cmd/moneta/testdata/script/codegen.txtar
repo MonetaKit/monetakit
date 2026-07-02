@@ -1,0 +1,39 @@
+# moneta codegen emits the @monetakit/react augmentation + unions to stdout
+exec moneta codegen Planfile
+stdout 'declare module "@monetakit/react"'
+stdout 'interface FeatureRegistry'
+stdout '"sso": true;'
+stdout 'export type Feature = "seats" \| "sso";'
+stdout 'export type ProductName = "free" \| "pro";'
+
+# --out writes a file
+exec moneta codegen --out monetakit.gen.ts Planfile
+stderr '2 features, 2 products'
+exists monetakit.gen.ts
+grep 'interface FeatureRegistry' monetakit.gen.ts
+
+-- Planfile --
+feature "sso"   { type = "boolean" }
+feature "seats" { type = "seat" }
+
+product "pro" {
+  name         = "Pro"
+  entitlements = { sso = true, seats = { included = 5 } }
+  price "monthly" {
+    amount    = 2000
+    currency  = "usd"
+    recurring = { interval = "month" }
+  }
+}
+
+product "free" {
+  name = "Free"
+  price "monthly" {
+    amount    = 100
+    currency  = "usd"
+    recurring = { interval = "month" }
+  }
+}
+
+routing { usd = "stripe" }
+provider "stripe" { mode = "test" }

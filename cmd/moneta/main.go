@@ -37,6 +37,8 @@ func main() {
 		cmdUsage(os.Args[2:])
 	case "drift":
 		cmdDrift(os.Args[2:])
+	case "codegen":
+		cmdCodegen(os.Args[2:])
 	case "-h", "--help", "help":
 		usage()
 	default:
@@ -415,6 +417,34 @@ func enrichAffected(prov adapterkit.PaymentProvider, live adapterkit.CanonicalSt
 	}
 }
 
+// cmdCodegen: generate TS feature/product name types from the Planfile.
+//
+//	moneta codegen [--out monetakit.gen.ts] [Planfile]
+func cmdCodegen(args []string) {
+	out := ""
+	var rest []string
+	for i := 0; i < len(args); i++ {
+		if args[i] == "--out" && i+1 < len(args) {
+			out, i = args[i+1], i+1
+		} else {
+			rest = append(rest, args[i])
+		}
+	}
+	ir, err := planfile.Compile([]string{planfilePath(rest)})
+	if err != nil {
+		die(err)
+	}
+	code := planfile.GenerateTypeScript(ir)
+	if out == "" {
+		fmt.Print(code)
+		return
+	}
+	if err := os.WriteFile(out, []byte(code), 0o644); err != nil {
+		die(err)
+	}
+	fmt.Fprintf(os.Stderr, "wrote %s (%d features, %d products)\n", out, len(ir.Features), len(ir.Products))
+}
+
 // cmdDrift: show the out-of-band catalog drift timeline (webhookd's --drift-ledger).
 //
 //	moneta drift [--ledger drift.jsonl] [--json]
@@ -553,5 +583,6 @@ usage:
   moneta apply     apply changes (with existing-subscriber migration semantics)
   moneta import    import an existing PSP catalog into a Planfile
   moneta usage     report a metered-usage event (--customer --feature --qty [--id])
-  moneta drift     show the out-of-band catalog drift timeline (--ledger [--json])`)
+  moneta drift     show the out-of-band catalog drift timeline (--ledger [--json])
+  moneta codegen   generate TS feature/product name types (--out) for @monetakit/react`)
 }
