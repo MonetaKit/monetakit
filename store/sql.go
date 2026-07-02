@@ -37,7 +37,7 @@ func (s *sqlStore) Upsert(sub Subscription) error {
 	return err
 }
 
-func (s *sqlStore) Complete(sub string, periodStart int64, ch Charge, nextDueAt, chargedAt int64) error {
+func (s *sqlStore) Complete(sub string, periodStart int64, ch Charge, nextDueAt, chargedAt int64, status string) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -51,11 +51,21 @@ func (s *sqlStore) Complete(sub string, periodStart int64, ch Charge, nextDueAt,
 		return err
 	}
 	if _, err := tx.Exec(s.rebind(`
-		UPDATE subscriptions SET next_due_at = ?, lease_owner = NULL, lease_until = NULL WHERE id = ?`),
-		nextDueAt, sub); err != nil {
+		UPDATE subscriptions SET next_due_at = ?, attempts = 0, status = ?, lease_owner = NULL, lease_until = NULL WHERE id = ?`),
+		nextDueAt, status, sub); err != nil {
 		return err
 	}
 	return tx.Commit()
+}
+
+func (s *sqlStore) Reschedule(sub string, retryAt, attempts int64) error {
+	// Park the row until retryAt via its lease — next_due_at (the period being
+	// billed) stays fixed, so the idempotency key + ledger period don't drift
+	// across dunning attempts. The lease already means "not actionable until".
+	_, err := s.db.Exec(s.rebind(`
+		UPDATE subscriptions SET lease_until = ?, attempts = ? WHERE id = ?`),
+		retryAt, attempts, sub)
+	return err
 }
 
 func (s *sqlStore) Release(sub string) error {

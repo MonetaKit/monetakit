@@ -53,7 +53,7 @@ func RunConformance(t *testing.T, newStore func() Store) {
 		defer s.Close()
 		must(t, s.Upsert(sub("a", 100)))
 		c, _, _ := s.ClaimDue(200, 60, "w1")
-		must(t, s.Complete("a", c.PeriodStart, Charge{Amount: 9600, Status: "succeeded", ProviderRef: "pi_1"}, 200, 205))
+		must(t, s.Complete("a", c.PeriodStart, Charge{Amount: 9600, Status: "succeeded", ProviderRef: "pi_1"}, 200, 205, "active"))
 		if _, ok, _ := s.ClaimDue(150, 60, "w1"); ok {
 			t.Error("advanced to 200 — should not be due at 150")
 		}
@@ -70,11 +70,45 @@ func RunConformance(t *testing.T, newStore func() Store) {
 		s := newStore()
 		defer s.Close()
 		must(t, s.Upsert(sub("a", 100)))
-		must(t, s.Complete("a", 100, Charge{Amount: 500, Status: "succeeded"}, 200, 1))
-		must(t, s.Complete("a", 100, Charge{Amount: 999, Status: "succeeded"}, 300, 2)) // same period
+		must(t, s.Complete("a", 100, Charge{Amount: 500, Status: "succeeded"}, 200, 1, "active"))
+		must(t, s.Complete("a", 100, Charge{Amount: 999, Status: "succeeded"}, 300, 2, "active")) // same period
 		led, _ := s.Ledger("a")
 		if len(led) != 1 || led[0].Amount != 500 {
 			t.Errorf("re-completing a period must not duplicate/overwrite: %+v", led)
+		}
+	})
+
+	t.Run("reschedule parks + counts attempts, keeps period, writes no ledger (dunning)", func(t *testing.T) {
+		s := newStore()
+		defer s.Close()
+		must(t, s.Upsert(sub("a", 100)))
+		c, _, _ := s.ClaimDue(200, 60, "w1")
+		if c.Attempts != 0 {
+			t.Fatalf("first claim should have 0 attempts, got %d", c.Attempts)
+		}
+		// a failed attempt: park until 400, attempts -> 1, no ledger row yet.
+		must(t, s.Reschedule("a", 400, 1))
+		if led, _ := s.Ledger("a"); len(led) != 0 {
+			t.Errorf("reschedule must not write a ledger row: %+v", led)
+		}
+		if _, ok, _ := s.ClaimDue(300, 60, "w1"); ok {
+			t.Error("parked until 400 — should not be claimable at 300")
+		}
+		c2, ok, _ := s.ClaimDue(500, 60, "w1")
+		if !ok || c2.Attempts != 1 || c2.PeriodStart != 100 {
+			t.Errorf("reclaim past 400: want attempts=1 period=100, got ok=%v attempts=%d period=%d", ok, c2.Attempts, c2.PeriodStart)
+		}
+	})
+
+	t.Run("complete resets attempts and sets status", func(t *testing.T) {
+		s := newStore()
+		defer s.Close()
+		must(t, s.Upsert(sub("a", 100)))
+		must(t, s.Reschedule("a", 100, 2)) // mid-dunning: 2 attempts
+		// exhausted -> past_due; no longer claimable.
+		must(t, s.Complete("a", 100, Charge{Amount: 500, Status: "failed"}, 200, 150, "past_due"))
+		if _, ok, _ := s.ClaimDue(9999, 60, "w1"); ok {
+			t.Error("past_due subscription must not be claimed")
 		}
 	})
 

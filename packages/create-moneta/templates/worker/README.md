@@ -52,9 +52,12 @@ curl https://<your-worker>/subscriptions/sub_alice/ledger
 Self-managing billing is **not a full Stripe Billing replacement** — the saved $21
 isn't pure profit, you take on some billing logic:
 
+- **Dunning is built in**: a declined charge is retried on a backoff schedule
+  (default 1d/3d/5d), and the subscription is marked `past_due` once the schedule
+  is exhausted — configure it with `tick(..., { retrySchedule })`.
 - **SCA / 3-D Secure**: an off-session charge on a card that needs authentication
-  fails (`requires_action`) and needs a recovery flow. Low exposure for US cards,
-  high for EU. The engine reports these as `failed` for dunning to retry.
+  fails and can't be recovered off-session — it needs an on-session flow you build.
+  Low exposure for US cards, high for EU.
 - **Invoicing / tax / proration / customer portal**: Stripe Billing has these;
   this doesn't (the ledger is the invoice basis).
 

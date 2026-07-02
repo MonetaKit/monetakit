@@ -66,8 +66,8 @@ func TestProcessPeriod_licensedAndMetered(t *testing.T) {
 	if gw.money.Amount != 9600 || gw.money.Currency != "usd" || gw.token != "cus_1:pm_1" {
 		t.Errorf("charge args: token=%q money=%+v", gw.token, gw.money)
 	}
-	if gw.opts.IdempotencyKey != "sub_1:1700000000" {
-		t.Errorf("idempotency key = %q, want sub_1:1700000000", gw.opts.IdempotencyKey)
+	if gw.opts.IdempotencyKey != "sub_1:1700000000:0" {
+		t.Errorf("idempotency key = %q, want sub_1:1700000000:0", gw.opts.IdempotencyKey)
 	}
 	if len(res.Lines) != 2 || res.Lines[0].Amount != 8000 || res.Lines[1].Amount != 1600 {
 		t.Errorf("line breakdown: %+v", res.Lines)

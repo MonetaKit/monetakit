@@ -89,7 +89,7 @@ func TestTick_chargesAdvancesRecords(t *testing.T) {
 	if err != nil || n != 1 {
 		t.Fatalf("tick: n=%d err=%v (only 'a' is due)", n, err)
 	}
-	if len(gw.calls) != 1 || gw.calls[0].Amount != 8000 || gw.keys[0] != "a:100" {
+	if len(gw.calls) != 1 || gw.calls[0].Amount != 8000 || gw.keys[0] != "a:100:0" {
 		t.Errorf("gateway: calls=%v keys=%v", gw.calls, gw.keys)
 	}
 	led, _ := st.Ledger("a")
@@ -118,7 +118,7 @@ func TestTick_catchesUpMissedPeriods(t *testing.T) {
 	if err != nil || n != 3 {
 		t.Fatalf("should catch up 3 periods: n=%d err=%v", n, err)
 	}
-	if len(gw.keys) != 3 || gw.keys[0] != "a:100" || gw.keys[1] != "a:200" || gw.keys[2] != "a:300" {
+	if len(gw.keys) != 3 || gw.keys[0] != "a:100:0" || gw.keys[1] != "a:200:0" || gw.keys[2] != "a:300:0" {
 		t.Errorf("distinct period keys: %v", gw.keys)
 	}
 	led, _ := st.Ledger("a")
@@ -146,22 +146,88 @@ func TestTick_zeroSkipsCharge(t *testing.T) {
 	}
 }
 
-func TestTick_declineRecordedAndAdvances(t *testing.T) {
+// flakyGW fails its first `fail` charges, then succeeds — to drive dunning recovery.
+type flakyGW struct {
+	fail int
+	n    int
+	keys []string
+}
+
+func (f *flakyGW) Charge(_ string, _ adapterkit.Money, o adapterkit.ChargeOpts) (adapterkit.ChargeResult, error) {
+	f.keys = append(f.keys, o.IdempotencyKey)
+	f.n++
+	if f.n <= f.fail {
+		return adapterkit.ChargeResult{Status: "failed", ProviderRef: "pi_dead"}, nil
+	}
+	return adapterkit.ChargeResult{Status: "succeeded", ProviderRef: "pi_ok"}, nil
+}
+
+// A decline enters dunning: it is retried on the backoff schedule (fresh idempotency
+// key each attempt, no ledger row yet), and after the schedule is exhausted the
+// subscription is recorded failed and frozen past_due.
+func TestTick_declineEntersDunningThenPastDue(t *testing.T) {
 	st := newStore(t)
 	defer st.Close()
 	gw := &fakeGW{result: adapterkit.ChargeResult{Status: "failed", ProviderRef: "pi_dead"}}
 	must(t, st.Upsert(sub("a", 100, lines(t, seats()))))
+	opt := Options{RetrySchedule: []int64{10, 20}} // 2 retries -> 3 attempts total
 
-	n, err := Tick(st, gw, 150, Options{})
-	if err != nil || n != 1 {
-		t.Fatalf("a decline is recorded, not a tick error: n=%d err=%v", n, err)
+	// attempt 0 (now=150): declines -> park until 160, attempts=1, no ledger.
+	if n, _ := Tick(st, gw, 150, opt); n != 1 {
+		t.Fatalf("attempt 0 processed: %d", n)
+	}
+	if led, _ := st.Ledger("a"); len(led) != 0 {
+		t.Errorf("dunning writes no ledger row until resolved: %+v", led)
+	}
+	if n, _ := Tick(st, gw, 155, opt); n != 0 {
+		t.Error("parked until 160 — not due at 155")
+	}
+
+	// attempt 1 (now=165 > 160): declines -> park until 185, attempts=2.
+	if n, _ := Tick(st, gw, 165, opt); n != 1 {
+		t.Fatalf("attempt 1 processed: %d", n)
+	}
+	// attempt 2 (now=190 > 185): schedule exhausted -> record failed + past_due.
+	if n, _ := Tick(st, gw, 190, opt); n != 1 {
+		t.Fatalf("attempt 2 processed: %d", n)
 	}
 	led, _ := st.Ledger("a")
 	if len(led) != 1 || led[0].Status != "failed" || led[0].ProviderRef != "pi_dead" {
-		t.Errorf("ledger should record the failed charge: %+v", led)
+		t.Errorf("exhausted dunning records one failed row: %+v", led)
 	}
-	if n2, _ := Tick(st, gw, 150, Options{}); n2 != 0 {
-		t.Error("a failed period still advances; not due at 150")
+	if n, _ := Tick(st, gw, 99999, opt); n != 0 {
+		t.Error("past_due must never be claimed again")
+	}
+	if len(gw.keys) != 3 || gw.keys[0] != "a:100:0" || gw.keys[1] != "a:100:1" || gw.keys[2] != "a:100:2" {
+		t.Errorf("three attempts, distinct keys: %v", gw.keys)
+	}
+}
+
+// A decline that recovers on retry resolves the period succeeded and advances
+// normally, with attempts reset.
+func TestTick_dunningRecoversThenAdvances(t *testing.T) {
+	st := newStore(t)
+	defer st.Close()
+	gw := &flakyGW{fail: 1} // first attempt fails, the retry succeeds
+	must(t, st.Upsert(sub("a", 100, lines(t, seats()))))
+	opt := Options{RetrySchedule: []int64{10, 20}}
+
+	Tick(st, gw, 150, opt) // attempt 0 fails -> park until 160
+	if led, _ := st.Ledger("a"); len(led) != 0 {
+		t.Errorf("no ledger row mid-dunning: %+v", led)
+	}
+	Tick(st, gw, 165, opt) // attempt 1 (now > 160) succeeds -> resolve + advance to 200
+	led, _ := st.Ledger("a")
+	if len(led) != 1 || led[0].Status != "succeeded" || led[0].ProviderRef != "pi_ok" {
+		t.Errorf("recovery records succeeded: %+v", led)
+	}
+	if gw.keys[0] != "a:100:0" || gw.keys[1] != "a:100:1" {
+		t.Errorf("retry used a fresh key: %v", gw.keys)
+	}
+	// advanced to 200 with attempts reset to 0.
+	c, ok, _ := st.ClaimDue(200, 60, "w")
+	if !ok || c.Attempts != 0 {
+		t.Errorf("next period is fresh: ok=%v attempts=%d", ok, c.Attempts)
 	}
 }
 

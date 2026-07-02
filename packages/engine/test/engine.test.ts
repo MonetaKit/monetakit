@@ -29,7 +29,7 @@ test("processPeriod rates lines, sums, charges with a period-scoped key", async 
   assert.equal(res.charge?.providerRef, "pi_1");
   assert.equal(seen.amount, 9600);
   assert.equal(seen.currency, "usd");
-  assert.equal(seen.idempotencyKey, "sub_1:1700");
+  assert.equal(seen.idempotencyKey, "sub_1:1700:0");
 });
 
 test("processPeriod skips a zero total (usage within included)", async () => {

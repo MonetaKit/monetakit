@@ -25,6 +25,7 @@ export type Line = {
 export type Period = {
   subscription: string;
   periodStart: number;
+  attempt?: number; // dunning attempt (0-based) — part of the idempotency key
   customer: string;
   currency: string;
   lines: Line[];
@@ -38,8 +39,9 @@ export type Result = {
 };
 
 /** processPeriod rates every line, sums, then collects the total off-session with
- * a period-scoped idempotency key ("<subscription>:<periodStart>") — the TS twin
- * of the Go engine.ProcessPeriod. A zero total skips the charge. */
+ * an idempotency key of "<subscription>:<periodStart>:<attempt>" — the TS twin of
+ * the Go engine.ProcessPeriod. The attempt makes a dunning retry a fresh charge
+ * rather than the gateway's cached decline. A zero total skips the charge. */
 export async function processPeriod(gw: Gateway, p: Period): Promise<Result> {
   const res: Result = { amount: 0, lines: [] };
   for (const ln of p.lines) {
@@ -57,7 +59,7 @@ export async function processPeriod(gw: Gateway, p: Period): Promise<Result> {
     customer: p.customer,
     amount: res.amount,
     currency: p.currency,
-    idempotencyKey: `${p.subscription}:${p.periodStart}`,
+    idempotencyKey: `${p.subscription}:${p.periodStart}:${p.attempt ?? 0}`,
     description: `${p.subscription} period ${p.periodStart}`,
   });
   return res;

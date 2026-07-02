@@ -25,12 +25,12 @@ func (s *sqliteStore) ClaimDue(now, leaseSeconds int64, owner string) (Claimed, 
 		      AND (lease_until IS NULL OR lease_until < ?)
 		    ORDER BY next_due_at
 		    LIMIT 1)
-		RETURNING id, customer, currency, lines, interval_seconds, next_due_at`,
+		RETURNING id, customer, currency, lines, interval_seconds, next_due_at, attempts`,
 		owner, now+leaseSeconds, now, now)
 
 	var c Claimed
 	var lines string
-	if err := row.Scan(&c.Subscription, &c.Customer, &c.Currency, &lines, &c.IntervalSeconds, &c.PeriodStart); err != nil {
+	if err := row.Scan(&c.Subscription, &c.Customer, &c.Currency, &lines, &c.IntervalSeconds, &c.PeriodStart, &c.Attempts); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Claimed{}, false, nil
 		}
@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   next_due_at      INTEGER NOT NULL,
   lease_owner      TEXT,
   lease_until      INTEGER,
+  attempts         INTEGER NOT NULL DEFAULT 0,
   status           TEXT NOT NULL DEFAULT 'active'
 );
 CREATE INDEX IF NOT EXISTS idx_sub_due ON subscriptions(status, next_due_at);

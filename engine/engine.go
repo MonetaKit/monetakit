@@ -33,6 +33,7 @@ type Line struct {
 type Period struct {
 	Subscription string // subscription id — the idempotency + record basis
 	PeriodStart  int64  // unix seconds
+	Attempt      int64  // dunning attempt (0-based) — part of the idempotency key
 	Customer     string // charge token: "customer" or "customer:paymentMethod"
 	Currency     string
 	Lines        []Line
@@ -54,10 +55,11 @@ type Result struct {
 }
 
 // ProcessPeriod rates every line, then charges the total off-session with an
-// idempotency key of "<subscription>:<periodStart>" — so re-processing the same
-// period never double-charges. A zero total (e.g. all usage within the included
-// quota) skips the charge. A gateway decline is reported in Result.Charge, not
-// returned as an error — the caller (scheduler/dunning) decides what to retry.
+// idempotency key of "<subscription>:<periodStart>:<attempt>" — so re-processing
+// the same attempt never double-charges, while a dunning retry (a new attempt) is
+// a fresh charge rather than the gateway's cached decline. A zero total (e.g. all
+// usage within the included quota) skips the charge. A gateway decline is reported
+// in Result.Charge, not returned as an error — the caller (dunning) decides.
 func ProcessPeriod(gw Gateway, p Period) (Result, error) {
 	var res Result
 	for _, ln := range p.Lines {
@@ -85,7 +87,7 @@ func ProcessPeriod(gw Gateway, p Period) (Result, error) {
 	cr, err := gw.Charge(p.Customer,
 		adapterkit.Money{Amount: int(res.Amount), Currency: p.Currency},
 		adapterkit.ChargeOpts{
-			IdempotencyKey: fmt.Sprintf("%s:%d", p.Subscription, p.PeriodStart),
+			IdempotencyKey: fmt.Sprintf("%s:%d:%d", p.Subscription, p.PeriodStart, p.Attempt),
 			Description:    fmt.Sprintf("%s period %d", p.Subscription, p.PeriodStart),
 		})
 	if err != nil {

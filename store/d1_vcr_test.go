@@ -92,7 +92,7 @@ func TestD1_vcr(t *testing.T) {
 	if _, ok, _ := s.ClaimDue(200, 60, "w2"); ok {
 		t.Error("leased row should not be re-claimed")
 	}
-	must(t, s.Complete("vcr", 100, Charge{Amount: 8000, Status: "succeeded", ProviderRef: "pi_vcr"}, 200, 205))
+	must(t, s.Complete("vcr", 100, Charge{Amount: 8000, Status: "succeeded", ProviderRef: "pi_vcr"}, 200, 205, "active"))
 
 	led, err := s.Ledger("vcr")
 	if err != nil {

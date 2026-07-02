@@ -24,14 +24,14 @@ func (s *postgresStore) ClaimDue(now, leaseSeconds int64, owner string) (Claimed
 	var c Claimed
 	var lines string
 	err = tx.QueryRow(`
-		SELECT id, customer, currency, lines, interval_seconds, next_due_at
+		SELECT id, customer, currency, lines, interval_seconds, next_due_at, attempts
 		  FROM subscriptions
 		 WHERE status = 'active' AND next_due_at <= $1
 		   AND (lease_until IS NULL OR lease_until < $1)
 		 ORDER BY next_due_at
 		 FOR UPDATE SKIP LOCKED
 		 LIMIT 1`, now).
-		Scan(&c.Subscription, &c.Customer, &c.Currency, &lines, &c.IntervalSeconds, &c.PeriodStart)
+		Scan(&c.Subscription, &c.Customer, &c.Currency, &lines, &c.IntervalSeconds, &c.PeriodStart, &c.Attempts)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Claimed{}, false, nil
 	}
@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   next_due_at      BIGINT NOT NULL,
   lease_owner      TEXT,
   lease_until      BIGINT,
+  attempts         BIGINT NOT NULL DEFAULT 0,
   status           TEXT NOT NULL DEFAULT 'active'
 );
 CREATE INDEX IF NOT EXISTS idx_sub_due ON subscriptions(status, next_due_at);

@@ -21,6 +21,7 @@ export type Claimed = {
   currency: string;
   lines: Line[];
   intervalSeconds: number;
+  attempts: number; // failed charges so far this period (dunning)
 };
 
 export type ChargeRecord = { amount: number; status: string; providerRef?: string };
@@ -37,7 +38,13 @@ export type LedgerEntry = {
 export interface Store {
   upsert(sub: Subscription): Promise<void>;
   claimDue(now: number, leaseSeconds: number, owner: string): Promise<Claimed | null>;
-  complete(subscription: string, periodStart: number, charge: ChargeRecord, nextDueAt: number, chargedAt: number): Promise<void>;
+  /** Records the period's resolved charge, advances to nextDueAt, resets attempts,
+   * sets the subscription status (active | past_due), and clears the lease. */
+  complete(subscription: string, periodStart: number, charge: ChargeRecord, nextDueAt: number, chargedAt: number, status: string): Promise<void>;
+  /** Dunning: parks the subscription (via its lease) until retryAt and sets the
+   * attempts counter, leaving next_due_at fixed so the idempotency key and ledger
+   * period don't drift. Writes no ledger row — the period isn't resolved yet. */
+  reschedule(subscription: string, retryAt: number, attempts: number): Promise<void>;
   release(subscription: string): Promise<void>;
   ledger(subscription: string): Promise<LedgerEntry[]>;
 }
@@ -52,7 +59,8 @@ export const D1_SCHEMA: string[] = [
   `CREATE TABLE IF NOT EXISTS subscriptions (
      id TEXT PRIMARY KEY, customer TEXT NOT NULL, currency TEXT NOT NULL, lines TEXT NOT NULL,
      interval_seconds INTEGER NOT NULL, next_due_at INTEGER NOT NULL,
-     lease_owner TEXT, lease_until INTEGER, status TEXT NOT NULL DEFAULT 'active')`,
+     lease_owner TEXT, lease_until INTEGER, attempts INTEGER NOT NULL DEFAULT 0,
+     status TEXT NOT NULL DEFAULT 'active')`,
   `CREATE INDEX IF NOT EXISTS idx_sub_due ON subscriptions(status, next_due_at)`,
   `CREATE TABLE IF NOT EXISTS ledger (
      subscription TEXT NOT NULL, period_start INTEGER NOT NULL, amount INTEGER NOT NULL,
@@ -90,7 +98,7 @@ export function d1Store(db: D1Like): Store {
                        WHERE status = 'active' AND next_due_at <= ?
                          AND (lease_until IS NULL OR lease_until < ?)
                        ORDER BY next_due_at LIMIT 1)
-         RETURNING id, customer, currency, lines, interval_seconds, next_due_at`,
+         RETURNING id, customer, currency, lines, interval_seconds, next_due_at, attempts`,
         owner, now + leaseSeconds, now, now,
       );
       if (!results.length) return null;
@@ -102,17 +110,24 @@ export function d1Store(db: D1Like): Store {
         lines: JSON.parse(r.lines),
         intervalSeconds: Number(r.interval_seconds),
         periodStart: Number(r.next_due_at),
+        attempts: Number(r.attempts),
       };
     },
 
-    async complete(sub, periodStart, ch, nextDueAt, chargedAt) {
+    async complete(sub, periodStart, ch, nextDueAt, chargedAt, status) {
       await q(
         `INSERT INTO ledger (subscription, period_start, amount, status, provider_ref, charged_at)
          VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT (subscription, period_start) DO NOTHING`,
         sub, periodStart, ch.amount, ch.status, ch.providerRef ?? null, chargedAt,
       );
-      await q(`UPDATE subscriptions SET next_due_at = ?, lease_owner = NULL, lease_until = NULL WHERE id = ?`, nextDueAt, sub);
+      await q(`UPDATE subscriptions SET next_due_at = ?, attempts = 0, status = ?, lease_owner = NULL, lease_until = NULL WHERE id = ?`, nextDueAt, status, sub);
+    },
+
+    async reschedule(sub, retryAt, attempts) {
+      // Park via the lease — next_due_at (the billing period) stays fixed so the
+      // idempotency key + ledger period don't drift across dunning attempts.
+      await q(`UPDATE subscriptions SET lease_until = ?, attempts = ? WHERE id = ?`, retryAt, attempts, sub);
     },
 
     async release(sub) {

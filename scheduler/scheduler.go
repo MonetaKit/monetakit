@@ -15,11 +15,20 @@ import (
 
 // Options configure a tick.
 type Options struct {
-	LeaseSeconds int64  // how long a claim is held (also the retry backoff on failure)
+	LeaseSeconds int64  // how long a claim is held (backoff for a transient system error)
 	Worker       string // identifies this worker in leases
 	MaxPerTick   int    // cap on periods processed per tick — bounds catch-up so a
 	// stale due date can't charge unboundedly in one tick; the rest catch up next tick.
+
+	// RetrySchedule is the dunning backoff: seconds to wait after each failed
+	// charge before retrying. len is the number of retries — after the last one a
+	// still-failing subscription is marked past_due. Default: 1d, 3d, 5d.
+	RetrySchedule []int64
 }
+
+// DefaultRetrySchedule retries a declined charge after 1, 3, then 5 days (4 total
+// attempts) before giving up — a gentle dunning cadence for saved-card failures.
+var DefaultRetrySchedule = []int64{86400, 259200, 432000}
 
 func (o Options) withDefaults() Options {
 	if o.LeaseSeconds <= 0 {
@@ -30,6 +39,9 @@ func (o Options) withDefaults() Options {
 	}
 	if o.MaxPerTick <= 0 {
 		o.MaxPerTick = 1000
+	}
+	if o.RetrySchedule == nil {
+		o.RetrySchedule = DefaultRetrySchedule
 	}
 	return o
 }
@@ -76,24 +88,41 @@ func runOne(st store.Store, gw engine.Gateway, now int64, opt Options) (attempte
 	res, perr := engine.ProcessPeriod(gw, engine.Period{
 		Subscription: c.Subscription,
 		PeriodStart:  c.PeriodStart,
+		Attempt:      c.Attempts, // fresh idempotency key per dunning attempt
 		Customer:     c.Customer,
 		Currency:     c.Currency,
 		Lines:        lines,
 	})
 	if perr != nil {
-		// transport/rating error: leave the lease → retried after it expires.
+		// transport/rating error (not a decline): leave the lease → retried after
+		// it expires. This is a system fault, not a customer payment failure.
 		return true, fmt.Errorf("scheduler: %s process: %w", c.Subscription, perr)
 	}
 
-	// Record the outcome and advance to the next period. A decline is recorded
-	// (status "failed") and the subscription still advances; dunning over failed
-	// ledger entries is a separate concern.
+	ch := store.Charge{Amount: res.Amount, Status: outcome(res), ProviderRef: res.Charge.ProviderRef}
+
+	// A decline (not skipped, not succeeded) enters dunning: retry with backoff,
+	// then give up (past_due) after the schedule is exhausted. Everything else
+	// resolves the period now and advances to the next.
+	if ch.Status == "failed" {
+		if int(c.Attempts) < len(opt.RetrySchedule) {
+			retryAt := now + opt.RetrySchedule[c.Attempts]
+			if err := st.Reschedule(c.Subscription, retryAt, c.Attempts+1); err != nil {
+				return true, fmt.Errorf("scheduler: %s reschedule: %w", c.Subscription, err)
+			}
+			return true, nil
+		}
+		// exhausted: record the final failure and freeze the subscription.
+		next := c.PeriodStart + c.IntervalSeconds
+		if err := st.Complete(c.Subscription, c.PeriodStart, ch, next, now, "past_due"); err != nil {
+			return true, fmt.Errorf("scheduler: %s complete: %w", c.Subscription, err)
+		}
+		return true, nil
+	}
+
+	// Succeeded or skipped: resolve and advance to the next period.
 	next := c.PeriodStart + c.IntervalSeconds
-	if err := st.Complete(c.Subscription, c.PeriodStart, store.Charge{
-		Amount:      res.Amount,
-		Status:      outcome(res),
-		ProviderRef: res.Charge.ProviderRef,
-	}, next, now); err != nil {
+	if err := st.Complete(c.Subscription, c.PeriodStart, ch, next, now, "active"); err != nil {
 		return true, fmt.Errorf("scheduler: %s complete: %w", c.Subscription, err)
 	}
 	return true, nil

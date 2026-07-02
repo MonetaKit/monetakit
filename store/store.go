@@ -29,6 +29,7 @@ type Claimed struct {
 	Currency        string          `json:"currency"`
 	Lines           json.RawMessage `json:"lines"`
 	IntervalSeconds int64           `json:"intervalSeconds"`
+	Attempts        int64           `json:"attempts"` // failed charges so far this period (dunning)
 }
 
 // Charge is the outcome to record for a period.
@@ -38,7 +39,7 @@ type Charge struct {
 	ProviderRef string `json:"providerRef,omitempty"`
 }
 
-// LedgerEntry is one recorded period charge.
+// LedgerEntry is one recorded period charge (its final, resolved outcome).
 type LedgerEntry struct {
 	Subscription string `json:"subscription"`
 	PeriodStart  int64  `json:"periodStart"`
@@ -53,11 +54,18 @@ type Store interface {
 	// Upsert registers or updates a subscription's schedule.
 	Upsert(sub Subscription) error
 	// ClaimDue atomically claims the next due, unleased subscription, leasing it
-	// until now+leaseSeconds. Returns (_, false) when nothing is due.
+	// until now+leaseSeconds. Returns (_, false) when nothing is due. The claim
+	// carries Attempts — how many times this period has already failed.
 	ClaimDue(now, leaseSeconds int64, owner string) (Claimed, bool, error)
-	// Complete records the charge (idempotent on subscription+periodStart) and
-	// advances the subscription to nextDueAt, clearing the lease.
-	Complete(subscription string, periodStart int64, charge Charge, nextDueAt, chargedAt int64) error
+	// Complete records the period's resolved charge (idempotent on
+	// subscription+periodStart), advances to nextDueAt, resets attempts, sets the
+	// subscription status (active | past_due), and clears the lease.
+	Complete(subscription string, periodStart int64, charge Charge, nextDueAt, chargedAt int64, status string) error
+	// Reschedule records a failed attempt that will be retried: it parks the
+	// subscription (via its lease) until retryAt and sets the attempts counter,
+	// leaving next_due_at — the period being billed — fixed so the idempotency key
+	// and ledger period don't drift. No ledger row is written until Complete.
+	Reschedule(subscription string, retryAt, attempts int64) error
 	// Release drops the lease without advancing — a transient failure to retry.
 	Release(subscription string) error
 	// Ledger returns a subscription's recorded charges, oldest first.
