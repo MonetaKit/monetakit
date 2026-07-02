@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "gen": "kura index --no-embed",
-    "dev": "kura dev --no-embed",
+    "dev": "kura dev --no-embed --port 3010",
     "build": "kura build --no-embed",
     "deploy": "kura deploy --no-embed"
   },
