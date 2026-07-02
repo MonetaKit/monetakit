@@ -20,13 +20,23 @@ type d1Store struct {
 	token string
 }
 
+// D1Option configures a D1 store (e.g. an injected HTTP client for tests).
+type D1Option func(*d1Store)
+
+// WithD1HTTPClient injects the HTTP client — used to drive D1 through go-vcr in
+// tests so the REST round-trips replay hermetically.
+func WithD1HTTPClient(c *http.Client) D1Option { return func(s *d1Store) { s.http = c } }
+
 // OpenD1 opens a D1-backed Store over the REST API and ensures the schema. The
 // token authenticates the account; it is never logged.
-func OpenD1(accountID, databaseID, token string) (Store, error) {
+func OpenD1(accountID, databaseID, token string, opts ...D1Option) (Store, error) {
 	s := &d1Store{
 		http:  http.DefaultClient,
 		base:  "https://api.cloudflare.com/client/v4/accounts/" + accountID + "/d1/database/" + databaseID,
 		token: token,
+	}
+	for _, o := range opts {
+		o(s)
 	}
 	// D1 runs one statement per request; create each table/index separately.
 	for _, stmt := range []string{

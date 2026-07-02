@@ -1,0 +1,498 @@
+---
+version: 2
+interactions:
+    - id: 0
+      request:
+        proto: HTTP/1.1
+        proto_major: 1
+        proto_minor: 1
+        content_length: 321
+        transfer_encoding: []
+        trailer: {}
+        host: api.cloudflare.com
+        remote_addr: ""
+        request_uri: ""
+        body: '{"params":[],"sql":"CREATE TABLE IF NOT EXISTS subscriptions (\n\t\t   id TEXT PRIMARY KEY, customer TEXT NOT NULL, currency TEXT NOT NULL, lines TEXT NOT NULL,\n\t\t   interval_seconds INTEGER NOT NULL, next_due_at INTEGER NOT NULL,\n\t\t   lease_owner TEXT, lease_until INTEGER, status TEXT NOT NULL DEFAULT ''active'')"}'
+        form: {}
+        headers:
+            Content-Type:
+                - application/json
+        url: https://api.cloudflare.com/client/v4/accounts/test-account/d1/database/test-db/query
+        method: POST
+      response:
+        proto: HTTP/2.0
+        proto_major: 2
+        proto_minor: 0
+        transfer_encoding: []
+        trailer: {}
+        content_length: -1
+        uncompressed: true
+        body: '{"result":[{"results":[],"success":true,"meta":{"served_by":"v3-prod","served_by_region":"WNAM","served_by_colo":"DFW","served_by_primary":true,"timings":{"sql_duration_ms":0.9319},"duration":0.9319,"changes":0,"last_row_id":0,"changed_db":false,"size_after":40960,"rows_read":0,"rows_written":0,"total_attempts":1}}],"errors":[],"messages":[],"success":true}'
+        headers:
+            Api-Version:
+                - "2026-07-02"
+            Cf-Auditlog-Id:
+                - 019f244f-6b95-77f3-9f02-6868135996f4
+            Cf-Ray:
+                - a150104c08c566f5-DFW
+            Content-Type:
+                - application/json
+            Date:
+                - Thu, 02 Jul 2026 19:30:27 GMT
+            Server:
+                - cloudflare
+            Set-Cookie:
+                - __cf_bm=No.rkmuVJz5_fTMXuAhZaXKLsvN8zp3n9sXlZkt9qzo-1783020612.482516-1.0.1.1-4eEb27C_Btn4UCLxH97.hdJvv7ZNdrwN5CQ2nFL0W.i.7l1C0YptKeo8jWt9Arwtxoyah19jN5ZbF173cEcZ30cJyhoYB7vYwRkP85fCCF5qwX0noaLozgQdPBvcRQkX; HttpOnly; SameSite=None; Secure; Path=/; Domain=api.cloudflare.com; Expires=Thu, 02 Jul 2026 20:00:27 GMT
+        status: 200 OK
+        code: 200
+        duration: 15.333220115s
+    - id: 1
+      request:
+        proto: HTTP/1.1
+        proto_major: 1
+        proto_minor: 1
+        content_length: 98
+        transfer_encoding: []
+        trailer: {}
+        host: api.cloudflare.com
+        remote_addr: ""
+        request_uri: ""
+        body: '{"params":[],"sql":"CREATE INDEX IF NOT EXISTS idx_sub_due ON subscriptions(status, next_due_at)"}'
+        form: {}
+        headers:
+            Content-Type:
+                - application/json
+        url: https://api.cloudflare.com/client/v4/accounts/test-account/d1/database/test-db/query
+        method: POST
+      response:
+        proto: HTTP/2.0
+        proto_major: 2
+        proto_minor: 0
+        transfer_encoding: []
+        trailer: {}
+        content_length: -1
+        uncompressed: true
+        body: '{"result":[{"results":[],"success":true,"meta":{"served_by":"v3-prod","served_by_region":"WNAM","served_by_colo":"DFW","served_by_primary":true,"timings":{"sql_duration_ms":0.3056},"duration":0.3056,"changes":0,"last_row_id":0,"changed_db":false,"size_after":40960,"rows_read":0,"rows_written":0,"total_attempts":1}}],"errors":[],"messages":[],"success":true}'
+        headers:
+            Api-Version:
+                - "2026-07-02"
+            Cf-Auditlog-Id:
+                - 019f244f-e333-7cd9-a1a6-b9ad7874259d
+            Cf-Ray:
+                - a150110b6e4f66f5-DFW
+            Content-Type:
+                - application/json
+            Date:
+                - Thu, 02 Jul 2026 19:30:43 GMT
+            Server:
+                - cloudflare
+            Set-Cookie:
+                - __cf_bm=iVTZiDrk.8eMdJ7iNyLTHR0KQ0ap4hKmch.5c_M_EE4-1783020643.1073103-1.0.1.1-FJp4OxAflMECwjb94iXEDSkL47nC5T2i38NbbyZMQU.J1FJRGNpigRQCY1yGMiWJwdv6V1Z.Aqoj8OFtXuMweOkHJ1Mv5MExlxpADgq9v3GNe1s5E9_vefs9tcS2l_7G; HttpOnly; SameSite=None; Secure; Path=/; Domain=api.cloudflare.com; Expires=Thu, 02 Jul 2026 20:00:43 GMT
+        status: 200 OK
+        code: 200
+        duration: 164.886075ms
+    - id: 2
+      request:
+        proto: HTTP/1.1
+        proto_major: 1
+        proto_minor: 1
+        content_length: 277
+        transfer_encoding: []
+        trailer: {}
+        host: api.cloudflare.com
+        remote_addr: ""
+        request_uri: ""
+        body: '{"params":[],"sql":"CREATE TABLE IF NOT EXISTS ledger (\n\t\t   subscription TEXT NOT NULL, period_start INTEGER NOT NULL, amount INTEGER NOT NULL,\n\t\t   status TEXT NOT NULL, provider_ref TEXT, charged_at INTEGER NOT NULL,\n\t\t   PRIMARY KEY (subscription, period_start))"}'
+        form: {}
+        headers:
+            Content-Type:
+                - application/json
+        url: https://api.cloudflare.com/client/v4/accounts/test-account/d1/database/test-db/query
+        method: POST
+      response:
+        proto: HTTP/2.0
+        proto_major: 2
+        proto_minor: 0
+        transfer_encoding: []
+        trailer: {}
+        content_length: -1
+        uncompressed: true
+        body: '{"result":[{"results":[],"success":true,"meta":{"served_by":"v3-prod","served_by_region":"WNAM","served_by_colo":"DFW","served_by_primary":true,"timings":{"sql_duration_ms":0.1832},"duration":0.1832,"changes":0,"last_row_id":0,"changed_db":false,"size_after":40960,"rows_read":0,"rows_written":0,"total_attempts":1}}],"errors":[],"messages":[],"success":true}'
+        headers:
+            Api-Version:
+                - "2026-07-02"
+            Cf-Auditlog-Id:
+                - 019f244f-e476-74ac-97d9-8463bbd42e85
+            Cf-Ray:
+                - a150110d7f1266f5-DFW
+            Content-Type:
+                - application/json
+            Date:
+                - Thu, 02 Jul 2026 19:30:43 GMT
+            Server:
+                - cloudflare
+            Set-Cookie:
+                - __cf_bm=OBrZUhM47WkoX0gFhqCNnkcu6uSA9yNZeqWX2RnbnXk-1783020643.4387462-1.0.1.1-SrkLvZNdXfDFDUJ9i2OgLXWaic.vgB6DRrLk0sjf7swFMSXRbvDehDZt7KGKSEfhoOdH0WeVjJ9MeNMdRBChg99I0OdrONOadr_y8XRTIRRkuQcnuOdvp_qflNsdezb7; HttpOnly; SameSite=None; Secure; Path=/; Domain=api.cloudflare.com; Expires=Thu, 02 Jul 2026 20:00:43 GMT
+        status: 200 OK
+        code: 200
+        duration: 159.978197ms
+    - id: 3
+      request:
+        proto: HTTP/1.1
+        proto_major: 1
+        proto_minor: 1
+        content_length: 47
+        transfer_encoding: []
+        trailer: {}
+        host: api.cloudflare.com
+        remote_addr: ""
+        request_uri: ""
+        body: '{"params":[],"sql":"DELETE FROM subscriptions"}'
+        form: {}
+        headers:
+            Content-Type:
+                - application/json
+        url: https://api.cloudflare.com/client/v4/accounts/test-account/d1/database/test-db/query
+        method: POST
+      response:
+        proto: HTTP/2.0
+        proto_major: 2
+        proto_minor: 0
+        transfer_encoding: []
+        trailer: {}
+        content_length: -1
+        uncompressed: true
+        body: '{"result":[{"results":[],"success":true,"meta":{"served_by":"v3-prod","served_by_region":"WNAM","served_by_colo":"DFW","served_by_primary":true,"timings":{"sql_duration_ms":0.3145},"duration":0.3145,"changes":0,"last_row_id":0,"changed_db":false,"size_after":40960,"rows_read":0,"rows_written":0,"total_attempts":1}}],"errors":[],"messages":[],"success":true}'
+        headers:
+            Api-Version:
+                - "2026-07-02"
+            Cf-Auditlog-Id:
+                - 019f244f-e5b6-705f-939b-f3e17bc1f8ab
+            Cf-Ray:
+                - a150110f7f8366f5-DFW
+            Content-Type:
+                - application/json
+            Date:
+                - Thu, 02 Jul 2026 19:30:44 GMT
+            Server:
+                - cloudflare
+            Set-Cookie:
+                - __cf_bm=cGrh7SU3l_.rOLSKKmvpbVJBNn8NcNXpVElwHc1nwJk-1783020643.7596142-1.0.1.1-mUSgKjKSnvud6eoL69UNVHwaPAe68dBDl3PDB8zzhFS1EmfzLli7wsazz3YYdhpXWn2N_Mz5mgAb4k_Jn3s49CvIooJd9.v26OWsnakU_H5P3bQlALhpwj0Qc5xQJud_; HttpOnly; SameSite=None; Secure; Path=/; Domain=api.cloudflare.com; Expires=Thu, 02 Jul 2026 20:00:44 GMT
+        status: 200 OK
+        code: 200
+        duration: 735.407855ms
+    - id: 4
+      request:
+        proto: HTTP/1.1
+        proto_major: 1
+        proto_minor: 1
+        content_length: 40
+        transfer_encoding: []
+        trailer: {}
+        host: api.cloudflare.com
+        remote_addr: ""
+        request_uri: ""
+        body: '{"params":[],"sql":"DELETE FROM ledger"}'
+        form: {}
+        headers:
+            Content-Type:
+                - application/json
+        url: https://api.cloudflare.com/client/v4/accounts/test-account/d1/database/test-db/query
+        method: POST
+      response:
+        proto: HTTP/2.0
+        proto_major: 2
+        proto_minor: 0
+        transfer_encoding: []
+        trailer: {}
+        content_length: -1
+        uncompressed: true
+        body: '{"result":[{"results":[],"success":true,"meta":{"served_by":"v3-prod","served_by_region":"WNAM","served_by_colo":"DFW","served_by_primary":true,"timings":{"sql_duration_ms":0.5581},"duration":0.5581,"changes":0,"last_row_id":0,"changed_db":false,"size_after":40960,"rows_read":0,"rows_written":0,"total_attempts":1}}],"errors":[],"messages":[],"success":true}'
+        headers:
+            Api-Version:
+                - "2026-07-02"
+            Cf-Auditlog-Id:
+                - 019f244f-eb77-7668-84e1-98d013818ee6
+            Cf-Ray:
+                - a1501118ac6b66f5-DFW
+            Content-Type:
+                - application/json
+            Date:
+                - Thu, 02 Jul 2026 19:30:45 GMT
+            Server:
+                - cloudflare
+            Set-Cookie:
+                - __cf_bm=RAcwV4XIyFJNdppukNU9tV6b.Mo2jJjWgnVh.yl7sbs-1783020645.2312572-1.0.1.1-CrcZdn5yZLTGnkwuhJD.1n5dUA0jhOuGM.lHP0UliHuPsew6WR6.nVUpuDkd79TAwcXJ5y1jZg6_z7W59qhuAjQX7j1u0_Hzcy9qUMYkuboAh9o33SRQRuSN7WZfxEyL; HttpOnly; SameSite=None; Secure; Path=/; Domain=api.cloudflare.com; Expires=Thu, 02 Jul 2026 20:00:45 GMT
+        status: 200 OK
+        code: 200
+        duration: 183.939368ms
+    - id: 5
+      request:
+        proto: HTTP/1.1
+        proto_major: 1
+        proto_minor: 1
+        content_length: 452
+        transfer_encoding: []
+        trailer: {}
+        host: api.cloudflare.com
+        remote_addr: ""
+        request_uri: ""
+        body: '{"params":["vcr","cus_vcr:pm","usd","[{\"key\":\"seats\"}]",100,100,"active"],"sql":"\n\t\tINSERT INTO subscriptions (id, customer, currency, lines, interval_seconds, next_due_at, status)\n\t\tVALUES (?, ?, ?, ?, ?, ?, ?)\n\t\tON CONFLICT (id) DO UPDATE SET\n\t\t  customer=excluded.customer, currency=excluded.currency, lines=excluded.lines,\n\t\t  interval_seconds=excluded.interval_seconds, next_due_at=excluded.next_due_at, status=excluded.status"}'
+        form: {}
+        headers:
+            Content-Type:
+                - application/json
+        url: https://api.cloudflare.com/client/v4/accounts/test-account/d1/database/test-db/query
+        method: POST
+      response:
+        proto: HTTP/2.0
+        proto_major: 2
+        proto_minor: 0
+        transfer_encoding: []
+        trailer: {}
+        content_length: -1
+        uncompressed: true
+        body: '{"result":[{"results":[],"success":true,"meta":{"served_by":"v3-prod","served_by_region":"WNAM","served_by_colo":"DFW","served_by_primary":true,"timings":{"sql_duration_ms":0.6306},"duration":0.6306,"changes":1,"last_row_id":1,"changed_db":true,"size_after":40960,"rows_read":0,"rows_written":3,"total_attempts":1}}],"errors":[],"messages":[],"success":true}'
+        headers:
+            Api-Version:
+                - "2026-07-02"
+            Cf-Auditlog-Id:
+                - 019f244f-ece6-70f4-85e2-5d5cdfcf9e9f
+            Cf-Ray:
+                - a150111afd7366f5-DFW
+            Content-Type:
+                - application/json
+            Date:
+                - Thu, 02 Jul 2026 19:30:45 GMT
+            Server:
+                - cloudflare
+            Set-Cookie:
+                - __cf_bm=Atlur0QuiLOGKCg34v.8kDMwc2DipsAlhIlmlwrNxMQ-1783020645.5995638-1.0.1.1-xTIjq4ylEMZnWpi.UKnRRwG76weqPkCYevJ7AAAQKvh53xJAOECicnyPnZZsSWXEiAFegAPCeYmIgFosWX2GeWb6GJj9vvHDky_QUh6Ou3jFGbUupZVndYF3xap6IWmv; HttpOnly; SameSite=None; Secure; Path=/; Domain=api.cloudflare.com; Expires=Thu, 02 Jul 2026 20:00:45 GMT
+        status: 200 OK
+        code: 200
+        duration: 198.295516ms
+    - id: 6
+      request:
+        proto: HTTP/1.1
+        proto_major: 1
+        proto_minor: 1
+        content_length: 400
+        transfer_encoding: []
+        trailer: {}
+        host: api.cloudflare.com
+        remote_addr: ""
+        request_uri: ""
+        body: '{"params":["w1",260,200,200],"sql":"\n\t\tUPDATE subscriptions\n\t\t   SET lease_owner = ?, lease_until = ?\n\t\t WHERE id = (\n\t\t   SELECT id FROM subscriptions\n\t\t    WHERE status = ''active'' AND next_due_at \u003c= ?\n\t\t      AND (lease_until IS NULL OR lease_until \u003c ?)\n\t\t    ORDER BY next_due_at LIMIT 1)\n\t\tRETURNING id, customer, currency, lines, interval_seconds, next_due_at"}'
+        form: {}
+        headers:
+            Content-Type:
+                - application/json
+        url: https://api.cloudflare.com/client/v4/accounts/test-account/d1/database/test-db/query
+        method: POST
+      response:
+        proto: HTTP/2.0
+        proto_major: 2
+        proto_minor: 0
+        transfer_encoding: []
+        trailer: {}
+        content_length: -1
+        uncompressed: true
+        body: '{"result":[{"results":[{"id":"vcr","customer":"cus_vcr:pm","currency":"usd","lines":"[{\"key\":\"seats\"}]","interval_seconds":100,"next_due_at":100}],"success":true,"meta":{"served_by":"v3-prod","served_by_region":"WNAM","served_by_colo":"DFW","served_by_primary":true,"timings":{"sql_duration_ms":1.1194},"duration":1.1194,"changes":1,"last_row_id":1,"changed_db":true,"size_after":40960,"rows_read":3,"rows_written":1,"total_attempts":1}}],"errors":[],"messages":[],"success":true}'
+        headers:
+            Api-Version:
+                - "2026-07-02"
+            Cf-Auditlog-Id:
+                - 019f244f-ee75-7353-88cf-bf1dbda85352
+            Cf-Ray:
+                - a150111d7eb566f5-DFW
+            Content-Type:
+                - application/json
+            Date:
+                - Thu, 02 Jul 2026 19:30:46 GMT
+            Server:
+                - cloudflare
+            Set-Cookie:
+                - __cf_bm=TeDiRFdeR_vy56DLomD0jiMZ3NYVR_C7DY.XGBsERHY-1783020645.9977944-1.0.1.1-lFC5QIJDk5Mnb6qKNNsVFWLphNswuTZh.G1g95.2V3kBaocnywa8H7fAoa6KRD6_0gLUE4LLDc1S0nv80Ef6x_08Ab5xJhzRuduqpolrF2OhrtnwGh_uPljPoDKDlEaf; HttpOnly; SameSite=None; Secure; Path=/; Domain=api.cloudflare.com; Expires=Thu, 02 Jul 2026 20:00:46 GMT
+        status: 200 OK
+        code: 200
+        duration: 227.81368ms
+    - id: 7
+      request:
+        proto: HTTP/1.1
+        proto_major: 1
+        proto_minor: 1
+        content_length: 400
+        transfer_encoding: []
+        trailer: {}
+        host: api.cloudflare.com
+        remote_addr: ""
+        request_uri: ""
+        body: '{"params":["w2",260,200,200],"sql":"\n\t\tUPDATE subscriptions\n\t\t   SET lease_owner = ?, lease_until = ?\n\t\t WHERE id = (\n\t\t   SELECT id FROM subscriptions\n\t\t    WHERE status = ''active'' AND next_due_at \u003c= ?\n\t\t      AND (lease_until IS NULL OR lease_until \u003c ?)\n\t\t    ORDER BY next_due_at LIMIT 1)\n\t\tRETURNING id, customer, currency, lines, interval_seconds, next_due_at"}'
+        form: {}
+        headers:
+            Content-Type:
+                - application/json
+        url: https://api.cloudflare.com/client/v4/accounts/test-account/d1/database/test-db/query
+        method: POST
+      response:
+        proto: HTTP/2.0
+        proto_major: 2
+        proto_minor: 0
+        transfer_encoding: []
+        trailer: {}
+        content_length: -1
+        uncompressed: true
+        body: '{"result":[{"results":[],"success":true,"meta":{"served_by":"v3-prod","served_by_region":"WNAM","served_by_colo":"DFW","served_by_primary":true,"timings":{"sql_duration_ms":0.7113},"duration":0.7113,"changes":0,"last_row_id":1,"changed_db":false,"size_after":40960,"rows_read":2,"rows_written":0,"total_attempts":1}}],"errors":[],"messages":[],"success":true}'
+        headers:
+            Api-Version:
+                - "2026-07-02"
+            Cf-Auditlog-Id:
+                - 019f244f-f044-79a7-a37d-10d5661bc869
+            Cf-Ray:
+                - a150112059a766f5-DFW
+            Content-Type:
+                - application/json
+            Date:
+                - Thu, 02 Jul 2026 19:30:46 GMT
+            Server:
+                - cloudflare
+            Set-Cookie:
+                - __cf_bm=YtgKUd3riOp5x49f5EgCh7NfNnt1b7cFm9L7Vw7bYz8-1783020646.4546862-1.0.1.1-3CsXJufO1uPUwW7o201RtMRQsJrYyW5Dm2.SKJcnWF4ldwMOxoLFTA_d2o3jwnN2m_0IqxPdAeYIAeTOBT_SgYgP1qEXLZTZvVkOM31I7Ra9nRHYPDAFy9vshotpcH_V; HttpOnly; SameSite=None; Secure; Path=/; Domain=api.cloudflare.com; Expires=Thu, 02 Jul 2026 20:00:46 GMT
+        status: 200 OK
+        code: 200
+        duration: 159.231907ms
+    - id: 8
+      request:
+        proto: HTTP/1.1
+        proto_major: 1
+        proto_minor: 1
+        content_length: 244
+        transfer_encoding: []
+        trailer: {}
+        host: api.cloudflare.com
+        remote_addr: ""
+        request_uri: ""
+        body: '{"params":["vcr",100,8000,"succeeded","pi_vcr",205],"sql":"\n\t\tINSERT INTO ledger (subscription, period_start, amount, status, provider_ref, charged_at)\n\t\tVALUES (?, ?, ?, ?, ?, ?)\n\t\tON CONFLICT (subscription, period_start) DO NOTHING"}'
+        form: {}
+        headers:
+            Content-Type:
+                - application/json
+        url: https://api.cloudflare.com/client/v4/accounts/test-account/d1/database/test-db/query
+        method: POST
+      response:
+        proto: HTTP/2.0
+        proto_major: 2
+        proto_minor: 0
+        transfer_encoding: []
+        trailer: {}
+        content_length: -1
+        uncompressed: true
+        body: '{"result":[{"results":[],"success":true,"meta":{"served_by":"v3-prod","served_by_region":"WNAM","served_by_colo":"DFW","served_by_primary":true,"timings":{"sql_duration_ms":0.413},"duration":0.413,"changes":1,"last_row_id":1,"changed_db":true,"size_after":40960,"rows_read":0,"rows_written":2,"total_attempts":1}}],"errors":[],"messages":[],"success":true}'
+        headers:
+            Api-Version:
+                - "2026-07-02"
+            Cf-Auditlog-Id:
+                - 019f244f-f181-79b2-a8d3-f371c7501210
+            Cf-Ray:
+                - a1501122599566f5-DFW
+            Content-Type:
+                - application/json
+            Date:
+                - Thu, 02 Jul 2026 19:30:46 GMT
+            Server:
+                - cloudflare
+            Set-Cookie:
+                - __cf_bm=xxYk6mk2qJXx7uaCjMNYtuZbcl7ihVb7FK7xYzItZZU-1783020646.774809-1.0.1.1-T7ADs9JLyj5abtJdqhUcL8mfloYXgpIK8euzbWWqdoYV4GBmQ4OPigiP1Su6KiRrN31znaMT7JZs8Q2Shog5YSEN._OH_y8SyqhMTva.EHz4ek3n2yCC2C9Re2JccOAr; HttpOnly; SameSite=None; Secure; Path=/; Domain=api.cloudflare.com; Expires=Thu, 02 Jul 2026 20:00:46 GMT
+        status: 200 OK
+        code: 200
+        duration: 177.619597ms
+    - id: 9
+      request:
+        proto: HTTP/1.1
+        proto_major: 1
+        proto_minor: 1
+        content_length: 130
+        transfer_encoding: []
+        trailer: {}
+        host: api.cloudflare.com
+        remote_addr: ""
+        request_uri: ""
+        body: '{"params":[200,"vcr"],"sql":"\n\t\tUPDATE subscriptions SET next_due_at = ?, lease_owner = NULL, lease_until = NULL WHERE id = ?"}'
+        form: {}
+        headers:
+            Content-Type:
+                - application/json
+        url: https://api.cloudflare.com/client/v4/accounts/test-account/d1/database/test-db/query
+        method: POST
+      response:
+        proto: HTTP/2.0
+        proto_major: 2
+        proto_minor: 0
+        transfer_encoding: []
+        trailer: {}
+        content_length: -1
+        uncompressed: true
+        body: '{"result":[{"results":[],"success":true,"meta":{"served_by":"v3-prod","served_by_region":"WNAM","served_by_colo":"DFW","served_by_primary":true,"timings":{"sql_duration_ms":0.3121},"duration":0.3121,"changes":1,"last_row_id":1,"changed_db":true,"size_after":40960,"rows_read":1,"rows_written":2,"total_attempts":1}}],"errors":[],"messages":[],"success":true}'
+        headers:
+            Api-Version:
+                - "2026-07-02"
+            Cf-Auditlog-Id:
+                - 019f244f-f2e5-773e-b20a-bf291b40803f
+            Cf-Ray:
+                - a15011249a1f66f5-DFW
+            Content-Type:
+                - application/json
+            Date:
+                - Thu, 02 Jul 2026 19:30:47 GMT
+            Server:
+                - cloudflare
+            Set-Cookie:
+                - __cf_bm=7hhkAfrmPi.yJ1CuxUafMjVPRQCFIpxa2LfQGR388dg-1783020647.132511-1.0.1.1-x90P2IMd_iA3LACuq9eIkjENHGVP6ERZqhz4WwTh_wSbm7siQPuUd27wGaB5G0HhY49EdMXXr2GCAO9hYhXJoOxxomkOJ5Dg0GG_IWAOc7s3xrPKH.n2HRl7oDalTejE; HttpOnly; SameSite=None; Secure; Path=/; Domain=api.cloudflare.com; Expires=Thu, 02 Jul 2026 20:00:47 GMT
+        status: 200 OK
+        code: 200
+        duration: 209.282818ms
+    - id: 10
+      request:
+        proto: HTTP/1.1
+        proto_major: 1
+        proto_minor: 1
+        content_length: 172
+        transfer_encoding: []
+        trailer: {}
+        host: api.cloudflare.com
+        remote_addr: ""
+        request_uri: ""
+        body: '{"params":["vcr"],"sql":"\n\t\tSELECT subscription, period_start, amount, status, provider_ref, charged_at\n\t\t  FROM ledger WHERE subscription = ? ORDER BY period_start"}'
+        form: {}
+        headers:
+            Content-Type:
+                - application/json
+        url: https://api.cloudflare.com/client/v4/accounts/test-account/d1/database/test-db/query
+        method: POST
+      response:
+        proto: HTTP/2.0
+        proto_major: 2
+        proto_minor: 0
+        transfer_encoding: []
+        trailer: {}
+        content_length: -1
+        uncompressed: true
+        body: '{"result":[{"results":[{"subscription":"vcr","period_start":100,"amount":8000,"status":"succeeded","provider_ref":"pi_vcr","charged_at":205}],"success":true,"meta":{"served_by":"v3-prod","served_by_region":"WNAM","served_by_colo":"DFW","served_by_primary":true,"timings":{"sql_duration_ms":0.4225},"duration":0.4225,"changes":0,"last_row_id":1,"changed_db":false,"size_after":40960,"rows_read":1,"rows_written":0,"total_attempts":1}}],"errors":[],"messages":[],"success":true}'
+        headers:
+            Api-Version:
+                - "2026-07-02"
+            Cf-Auditlog-Id:
+                - 019f244f-f490-7e8e-ae4a-5fb6fc55e7dd
+            Cf-Ray:
+                - a15011273c5c66f5-DFW
+            Content-Type:
+                - application/json
+            Date:
+                - Thu, 02 Jul 2026 19:30:47 GMT
+            Server:
+                - cloudflare
+            Set-Cookie:
+                - __cf_bm=wFkcgbUUgOAcSTKAThvzXTTm4.hc6AXJjHa2meW0xCw-1783020647.5536675-1.0.1.1-5zcSgHIBOuVM4vL_BfzEeK536Waq0acx8tfBQ0RHWK_ZZUDgUlCT9mjAXT8WrGcfb6K.vyIprQ73hiOoiR6AGd5T5LHU_D8SeCIzGVIRbPte5QrUIDDalRd8QmFqfZX4; HttpOnly; SameSite=None; Secure; Path=/; Domain=api.cloudflare.com; Expires=Thu, 02 Jul 2026 20:00:47 GMT
+        status: 200 OK
+        code: 200
+        duration: 149.243653ms
