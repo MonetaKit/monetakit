@@ -1,0 +1,28 @@
+{
+  "name": "create-moneta",
+  "version": "0.1.0",
+  "description": "Scaffold a MonetaKit project — pricing & subscriptions as code. `npm create moneta <dir>` and pick a target (worker | …).",
+  "keywords": [
+    "monetakit",
+    "billing",
+    "subscriptions",
+    "create",
+    "scaffold",
+    "cloudflare-workers"
+  ],
+  "type": "module",
+  "bin": {
+    "create-moneta": "index.js"
+  },
+  "files": [
+    "index.js",
+    "templates"
+  ],
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/*.test.ts"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  }
+}

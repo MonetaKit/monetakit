@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// create-monetakit — scaffold a MonetaKit project (pricing & subscriptions as code).
+// create-moneta — scaffold a MonetaKit project (pricing & subscriptions as code).
 //
-//   npm create monetakit <dir>                    # defaults to the worker target
-//   npm create monetakit <dir> -- --template worker
+//   npm create moneta <dir>                    # defaults to the worker target
+//   npm create moneta <dir> -- --template worker
 //
 // Targets pick the deployment shape; more (app, self-host) land behind the same
 // entry point, so no new package name per target.
@@ -25,18 +25,18 @@ for (let i = 0; i < argv.length; i++) {
 }
 
 if (!dirArg) {
-  console.error("usage: npm create monetakit <dir> [-- --template " + TEMPLATES.join("|") + "]");
+  console.error("usage: npm create moneta <dir> [-- --template " + TEMPLATES.join("|") + "]");
   process.exit(1);
 }
 if (!TEMPLATES.includes(template)) {
-  console.error(`create-monetakit: unknown template "${template}". available: ${TEMPLATES.join(", ")}`);
+  console.error(`create-moneta: unknown template "${template}". available: ${TEMPLATES.join(", ")}`);
   process.exit(1);
 }
 
 const target = path.resolve(dirArg);
 const name = path.basename(target).replace(/[^a-z0-9._-]/gi, "-").toLowerCase();
 if (fs.existsSync(target) && fs.readdirSync(target).length > 0) {
-  console.error(`create-monetakit: "${dirArg}" exists and is not empty.`);
+  console.error(`create-moneta: "${dirArg}" exists and is not empty.`);
   process.exit(1);
 }
 

@@ -1,0 +1,35 @@
+name: publish
+
+# Publish a workspace package to npm via OIDC Trusted Publishing — no npm token,
+# no OTP. One-time setup on npmjs.com: open the package -> Settings -> Trusted
+# Publisher -> GitHub Actions, and point it at this repo + workflow "publish.yml".
+# Then run this workflow from the Actions tab (or on a release).
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: "workspace package to publish (e.g. create-moneta)"
+        required: true
+        default: create-moneta
+
+permissions:
+  contents: read
+  id-token: write # required: the OIDC token npm exchanges for publish access (and provenance)
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      # Trusted publishing needs npm >= 11.5 (it detects the CI OIDC and exchanges
+      # a short-lived token — no NODE_AUTH_TOKEN).
+      - run: npm install -g npm@latest
+      - name: Test
+        run: npm test -w ${{ inputs.package }}
+      - name: Publish (OIDC + provenance)
+        run: npm publish -w ${{ inputs.package }} --provenance --access public

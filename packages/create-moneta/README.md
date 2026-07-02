@@ -1,12 +1,12 @@
-# create-monetakit
+# create-moneta
 
 Scaffold a [MonetaKit](https://monetakit.dev) project — pricing & subscriptions as
 code.
 
 ```bash
-npm create monetakit my-billing
+npm create moneta my-billing
 # or pick a target explicitly:
-npm create monetakit my-billing -- --template worker
+npm create moneta my-billing -- --template worker
 ```
 
 ## Targets
