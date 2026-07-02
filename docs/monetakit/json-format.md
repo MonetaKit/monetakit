@@ -9,8 +9,8 @@ Two documents, each with its JSON Schema:
 
 | Output | Schema | Produced by |
 | --- | --- | --- |
-| Plan | [`schema/plan.schema.json`](../schema/plan.schema.json) | `moneta plan --json` |
-| Drift entry | [`schema/drift.schema.json`](../schema/drift.schema.json) | the drift ledger (webhook-detected) |
+| Plan | [`schema/plan.schema.json`](../../schema/plan.schema.json) | `moneta plan --json` |
+| Drift entry | [`schema/drift.schema.json`](../../schema/drift.schema.json) | the drift ledger (webhook-detected) |
 
 ## Plan (`moneta plan --json`)
 

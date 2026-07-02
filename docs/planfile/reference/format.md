@@ -1,8 +1,13 @@
+---
+title: Format reference
+description: Every Planfile block, attribute, and gotcha — the complete HCL format.
+---
+
 # Planfile reference
 
 Pricing as code. HCL syntax. Blocks use `key = value` (no commas); object/array
 literals use commas. Unknown attributes are rejected — a typo fails loudly, it is
-never silently dropped. A complete annotated example: [`examples/reference/Planfile`](../examples/reference/Planfile).
+never silently dropped. A complete annotated example: [`examples/reference/Planfile`](../../../examples/reference/Planfile).
 
 ## Blocks
 

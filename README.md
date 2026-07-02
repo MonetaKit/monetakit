@@ -122,7 +122,8 @@ core/             diff/plan, plan --json + drift ledger, id-writeback, migration
 schema/           ir / capabilities / plan / drift  (versioned neutral contract)
 packages/sdk/     @monetakit/sdk — check / checkout / webhook / catalog (+ conformance vectors)
 examples/         reference/Planfile, hono-cloudflare/  (compiled to planfile.lock.json)
-docs/             planfile.md (format), json-format.md (output contract)
+docs/             planfile/ (format), monetakit/ (product + output contract)
+website/planfile/ the planfile.dev docs site (Kura; pulls docs/planfile via content.sources)
 ```
 
 ## Adapter tiers

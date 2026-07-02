@@ -1,0 +1,6 @@
+{
+  "tabs": [
+    { "title": "Guide", "pages": ["guide"] },
+    { "title": "Reference", "pages": ["reference"] }
+  ]
+}
