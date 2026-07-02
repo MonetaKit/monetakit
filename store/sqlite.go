@@ -9,7 +9,36 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-type sqliteStore struct{ db *sql.DB }
+// sqliteStore adds the SQLite claim to the shared sqlStore.
+type sqliteStore struct{ sqlStore }
+
+// ClaimDue is one atomic UPDATE...RETURNING. SQLite serializes writers, so no two
+// workers can claim the same row — the second's write waits for the first to
+// commit, then the row is no longer due-and-unleased. No SKIP LOCKED needed.
+func (s *sqliteStore) ClaimDue(now, leaseSeconds int64, owner string) (Claimed, bool, error) {
+	row := s.db.QueryRow(`
+		UPDATE subscriptions
+		   SET lease_owner = ?, lease_until = ?
+		 WHERE id = (
+		   SELECT id FROM subscriptions
+		    WHERE status = 'active' AND next_due_at <= ?
+		      AND (lease_until IS NULL OR lease_until < ?)
+		    ORDER BY next_due_at
+		    LIMIT 1)
+		RETURNING id, customer, currency, lines, interval_seconds, next_due_at`,
+		owner, now+leaseSeconds, now, now)
+
+	var c Claimed
+	var lines string
+	if err := row.Scan(&c.Subscription, &c.Customer, &c.Currency, &lines, &c.IntervalSeconds, &c.PeriodStart); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return Claimed{}, false, nil
+		}
+		return Claimed{}, false, err
+	}
+	c.Lines = json.RawMessage(lines)
+	return c, true, nil
+}
 
 const sqliteSchema = `
 CREATE TABLE IF NOT EXISTS subscriptions (
@@ -66,97 +95,5 @@ func OpenSQLite(dsn string) (Store, error) {
 		db.Close()
 		return nil, err
 	}
-	return &sqliteStore{db: db}, nil
-}
-
-func (s *sqliteStore) Close() error { return s.db.Close() }
-
-func (s *sqliteStore) Upsert(sub Subscription) error {
-	if sub.Status == "" {
-		sub.Status = "active"
-	}
-	_, err := s.db.Exec(`
-		INSERT INTO subscriptions (id, customer, currency, lines, interval_seconds, next_due_at, status)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(id) DO UPDATE SET
-		  customer=excluded.customer, currency=excluded.currency, lines=excluded.lines,
-		  interval_seconds=excluded.interval_seconds, next_due_at=excluded.next_due_at, status=excluded.status`,
-		sub.ID, sub.Customer, sub.Currency, string(sub.Lines), sub.IntervalSeconds, sub.NextDueAt, sub.Status)
-	return err
-}
-
-// ClaimDue is one atomic UPDATE...RETURNING. SQLite serializes writers, so no two
-// workers can claim the same row — the second's write waits for the first to
-// commit, then the row is no longer due-and-unleased. No SKIP LOCKED needed.
-func (s *sqliteStore) ClaimDue(now, leaseSeconds int64, owner string) (Claimed, bool, error) {
-	row := s.db.QueryRow(`
-		UPDATE subscriptions
-		   SET lease_owner = ?, lease_until = ?
-		 WHERE id = (
-		   SELECT id FROM subscriptions
-		    WHERE status = 'active' AND next_due_at <= ?
-		      AND (lease_until IS NULL OR lease_until < ?)
-		    ORDER BY next_due_at
-		    LIMIT 1)
-		RETURNING id, customer, currency, lines, interval_seconds, next_due_at`,
-		owner, now+leaseSeconds, now, now)
-
-	var c Claimed
-	var lines string
-	if err := row.Scan(&c.Subscription, &c.Customer, &c.Currency, &lines, &c.IntervalSeconds, &c.PeriodStart); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return Claimed{}, false, nil
-		}
-		return Claimed{}, false, err
-	}
-	c.Lines = json.RawMessage(lines)
-	return c, true, nil
-}
-
-func (s *sqliteStore) Complete(sub string, periodStart int64, ch Charge, nextDueAt, chargedAt int64) error {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	// idempotent: re-completing the same period is a no-op on the ledger.
-	if _, err := tx.Exec(`
-		INSERT INTO ledger (subscription, period_start, amount, status, provider_ref, charged_at)
-		VALUES (?, ?, ?, ?, ?, ?)
-		ON CONFLICT(subscription, period_start) DO NOTHING`,
-		sub, periodStart, ch.Amount, ch.Status, ch.ProviderRef, chargedAt); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`
-		UPDATE subscriptions SET next_due_at = ?, lease_owner = NULL, lease_until = NULL WHERE id = ?`,
-		nextDueAt, sub); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
-func (s *sqliteStore) Release(sub string) error {
-	_, err := s.db.Exec(`UPDATE subscriptions SET lease_owner = NULL, lease_until = NULL WHERE id = ?`, sub)
-	return err
-}
-
-func (s *sqliteStore) Ledger(sub string) ([]LedgerEntry, error) {
-	rows, err := s.db.Query(`
-		SELECT subscription, period_start, amount, status, provider_ref, charged_at
-		  FROM ledger WHERE subscription = ? ORDER BY period_start`, sub)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []LedgerEntry
-	for rows.Next() {
-		var e LedgerEntry
-		var ref sql.NullString
-		if err := rows.Scan(&e.Subscription, &e.PeriodStart, &e.Amount, &e.Status, &ref, &e.ChargedAt); err != nil {
-			return nil, err
-		}
-		e.ProviderRef = ref.String
-		out = append(out, e)
-	}
-	return out, rows.Err()
+	return &sqliteStore{sqlStore{db: db, rebind: rebindQ}}, nil
 }
