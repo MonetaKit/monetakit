@@ -17,6 +17,8 @@ import (
 type Options struct {
 	LeaseSeconds int64  // how long a claim is held (also the retry backoff on failure)
 	Worker       string // identifies this worker in leases
+	MaxPerTick   int    // cap on periods processed per tick — bounds catch-up so a
+	// stale due date can't charge unboundedly in one tick; the rest catch up next tick.
 }
 
 func (o Options) withDefaults() Options {
@@ -25,6 +27,9 @@ func (o Options) withDefaults() Options {
 	}
 	if o.Worker == "" {
 		o.Worker = "planfiled"
+	}
+	if o.MaxPerTick <= 0 {
+		o.MaxPerTick = 1000
 	}
 	return o
 }
@@ -40,7 +45,7 @@ func Tick(st store.Store, gw engine.Gateway, now int64, opt Options) (int, error
 	opt = opt.withDefaults()
 	var errs []error
 	attempted := 0
-	for {
+	for attempted < opt.MaxPerTick {
 		did, err := runOne(st, gw, now, opt)
 		if err != nil {
 			errs = append(errs, err)

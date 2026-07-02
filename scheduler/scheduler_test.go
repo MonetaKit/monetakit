@@ -191,6 +191,24 @@ func TestTick_poisonLeasedOthersProcessed(t *testing.T) {
 	}
 }
 
+func TestTick_maxPerTickBoundsCatchUp(t *testing.T) {
+	st := newStore(t)
+	defer st.Close()
+	gw := &fakeGW{result: adapterkit.ChargeResult{Status: "succeeded"}}
+	must(t, st.Upsert(sub("a", 100, lines(t, seats())))) // very overdue: due 100, interval 100
+
+	// now = 100000 would be ~1000 periods; cap it at 3 per tick.
+	n, err := Tick(st, gw, 100000, Options{MaxPerTick: 3})
+	if err != nil || n != 3 {
+		t.Fatalf("should cap at 3 per tick: n=%d err=%v", n, err)
+	}
+	// the rest catch up on later ticks
+	n2, _ := Tick(st, gw, 100000, Options{MaxPerTick: 3})
+	if n2 != 3 {
+		t.Errorf("next tick should process 3 more, got %d", n2)
+	}
+}
+
 // a store whose ClaimDue errors, to cover the store-error path.
 type errStore struct{ store.Store }
 
