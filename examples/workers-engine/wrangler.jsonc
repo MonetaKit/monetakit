@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "monetakit-billing",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-06-01",
+  "observability": { "enabled": true },
+
+  // Run one engine tick every 15 minutes. Monthly billing is low-frequency, so a
+  // due subscription is charged within the interval — pick whatever cadence you like.
+  "triggers": { "crons": ["*/15 * * * *"] },
+
+  // The durable queue + ledger. Create it with `wrangler d1 create monetakit-billing`
+  // and paste the returned database_id here.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "monetakit-billing",
+      "database_id": "<run: wrangler d1 create monetakit-billing>"
+    }
+  ]
+
+  // Secrets (not here): wrangler secret put STRIPE_API_KEY
+  //                     wrangler secret put STRIPE_WEBHOOK_SECRET
+}
