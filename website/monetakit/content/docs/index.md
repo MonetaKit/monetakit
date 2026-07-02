@@ -16,8 +16,8 @@ npm i @monetakit/sdk
 
 - **[Quickstart](guide/quickstart)** — Planfile → Stripe → entitlement check.
 - **[Concepts](guide/concepts)** — catalog, plan/apply, entitlements, drift.
-- **[CLI](cli)** — compile / plan / apply / import / usage / drift.
-- **[SDK](sdk)** — `check` / `createCheckout` / `parseWebhook`.
+- **[CLI](cli/commands)** — compile / plan / apply / import / usage / drift.
+- **[SDK](sdk/overview)** — `check` / `createCheckout` / `parseWebhook`.
 - **[Deployment](guide/deployment)** — run at the edge (Workers / Next / Hono).
 
 The authoring format lives at [planfile.dev](https://planfile.dev).

@@ -60,5 +60,5 @@ if (!check(catalog, { product: "pro" }, "sso").allowed) {
 }
 ```
 
-Next: [Concepts](concepts) for the mental model, or the [CLI](../cli) and
-[SDK](../sdk) references.
+Next: [Concepts](concepts) for the mental model, or the [CLI](../cli/commands) and
+[SDK](../sdk/overview) references.
