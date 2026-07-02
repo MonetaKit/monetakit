@@ -13,14 +13,14 @@ func TestDriftLedger(t *testing.T) {
 	e1, err := AppendDrift(ledger, "stripe", adapterkit.Drift{
 		Kind: "display", Key: "product:pro", Object: "prod_x", Field: "name",
 		Expected: "Pro", Actual: "Pro (renamed)", Detail: "product renamed in Stripe",
-	})
+	}, -1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	e2, err := AppendDrift(ledger, "stripe", adapterkit.Drift{
 		Kind: "structural", Key: "product:pro:price:monthly", Object: "price_x", Field: "active",
 		Expected: "active", Actual: "archived", Detail: "price archived out of band",
-	})
+	}, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,6 +30,13 @@ func TestDriftLedger(t *testing.T) {
 	}
 	if e1.Before != "Pro" || e1.After != "Pro (renamed)" || e1.Reason == "" || e1.DetectedAt == "" {
 		t.Errorf("entry mapping: %+v", e1)
+	}
+	// display drift (affected < 0) records no impact; structural records the count.
+	if e1.Impact != nil {
+		t.Errorf("display drift should not carry impact: %+v", e1.Impact)
+	}
+	if e2.Impact == nil || e2.Impact.AffectedSubscriptions != 2 {
+		t.Errorf("structural drift should record impact=2: %+v", e2.Impact)
 	}
 
 	got, err := ReadDrift(ledger)

@@ -14,7 +14,9 @@ import (
 // Terraform's poll-time drift snapshot, it accumulates continuously from webhooks.
 
 // AppendDrift records a detected drift as the next ledger entry and returns it.
-func AppendDrift(ledgerPath, provider string, d adapterkit.Drift) (DriftEntry, error) {
+// affected >= 0 records the active-subscription impact (the major-impact indicator
+// for structural drift); pass affected < 0 when impact was not assessed.
+func AppendDrift(ledgerPath, provider string, d adapterkit.Drift, affected int) (DriftEntry, error) {
 	e := DriftEntry{
 		FormatVersion: FormatVersion,
 		Index:         nextDriftIndex(ledgerPath),
@@ -27,6 +29,9 @@ func AppendDrift(ledgerPath, provider string, d adapterkit.Drift) (DriftEntry, e
 		Before:        d.Expected,
 		After:         d.Actual,
 		Reason:        d.Detail,
+	}
+	if affected >= 0 {
+		e.Impact = &DriftImpact{AffectedSubscriptions: affected}
 	}
 	line, err := json.Marshal(e)
 	if err != nil {

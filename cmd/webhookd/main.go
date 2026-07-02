@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/monetakit/monetakit/adapters/stripe"
 	"github.com/monetakit/monetakit/core"
@@ -51,14 +52,26 @@ func newHandler(a *stripe.Adapter, secret, dumpDir, driftLedger string, lock *pl
 				ev.Type, ev.Raw, ev.Customer, ev.SubscriptionID, ev.PriceKey)
 		case lock != nil:
 			if d, derr := a.DetectDrift(body, sig, secret, *lock); derr == nil && (d.Kind == "display" || d.Kind == "structural") {
+				// major-impact: for structural drift on a price, count the active
+				// subscriptions riding on it (Object is the price id). < 0 = not assessed.
+				affected := -1
+				if d.Kind == "structural" && d.Object != "" && strings.Contains(d.Key, ":price:") {
+					if n, err := a.CountActiveSubscriptions(d.Object); err == nil {
+						affected = n
+					}
+				}
 				idx := ""
 				if driftLedger != "" {
-					if e, aerr := core.AppendDrift(driftLedger, "stripe", d); aerr == nil {
+					if e, aerr := core.AppendDrift(driftLedger, "stripe", d, affected); aerr == nil {
 						idx = fmt.Sprintf("#%d ", e.Index)
 					}
 				}
-				fmt.Fprintf(out, "DRIFT %s[%s] %s field=%s expected=%q actual=%q — %s\n",
-					idx, d.Kind, d.Key, d.Field, d.Expected, d.Actual, d.Detail)
+				impact := ""
+				if affected > 0 {
+					impact = fmt.Sprintf("  ⚠ %d active subscription(s)", affected)
+				}
+				fmt.Fprintf(out, "DRIFT %s[%s] %s field=%s expected=%q actual=%q — %s%s\n",
+					idx, d.Kind, d.Key, d.Field, d.Expected, d.Actual, d.Detail, impact)
 			} else {
 				fmt.Fprintf(out, "EVENT type=ignored raw=%q\n", ev.Raw)
 			}

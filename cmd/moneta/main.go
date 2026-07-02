@@ -455,6 +455,9 @@ func cmdDrift(args []string) {
 		kind, warn := e.Kind, ""
 		if e.Kind == "structural" {
 			kind, warn = "STRUCTURAL", "  ⚠ major impact"
+			if e.Impact != nil && e.Impact.AffectedSubscriptions > 0 {
+				warn = fmt.Sprintf("  ⚠ %d subscription(s) affected", e.Impact.AffectedSubscriptions)
+			}
 		}
 		fmt.Printf("  #%d  %s  %-10s  %-28s  %s: %q → %q  — %s%s\n",
 			e.Index, e.DetectedAt, kind, e.Key, e.Field, e.Before, e.After, e.Reason, warn)
