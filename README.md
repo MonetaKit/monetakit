@@ -76,8 +76,8 @@ moneta drift            # out-of-band catalog-edit timeline (from the webhook dr
 - **Self-managed recurring engine** (`planfiled`) — run subscriptions on a pure gateway instead of
   Stripe Billing (skip its ~0.5–0.8% fee): a durable queue claims each due period, rates it (per-unit /
   graduated / volume / metered usage), charges the saved card **off-session**, and records it in an
-  idempotent ledger. Backends: **SQLite and Postgres** behind one conformance suite (Postgres uses
-  `FOR UPDATE SKIP LOCKED`; SQLite an atomic `UPDATE … RETURNING`).
+  idempotent ledger. Backends: **SQLite, Postgres, and Cloudflare D1** behind one conformance suite
+  (Postgres uses `FOR UPDATE SKIP LOCKED`; SQLite/D1 an atomic `UPDATE … RETURNING` — writes serialize).
 - **Drift detection.** Out-of-band edits in Stripe are caught **in real time** from webhooks
   (Terraform can only poll), classified `display` (tolerable) vs `structural` — with the count of
   **active subscriptions affected** as the major-impact indicator — appended to a versioned ledger,
@@ -150,8 +150,6 @@ website/          planfile.dev + monetakit.dev docs sites (Kura; pull docs/ via 
 ## Roadmap
 
 - **Dunning & invoicing** — retry failed ledger charges with backoff; emit invoices from the ledger.
-- **D1 store backend** — Cloudflare D1 behind the same store conformance (SQLite dialect over the
-  HTTP API / Workers binding).
 - **PayPal adapter** (Rule-of-Three for the `adapterkit` interface).
 - **More runtime targets** — Next.js / TanStack Start examples (the SDK already runs there).
 
