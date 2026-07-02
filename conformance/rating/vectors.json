@@ -1,0 +1,23 @@
+{
+  "description": "rating: a price version + quantity (licensed) or usage+formula (metered) -> amount, in the currency's smallest unit. The Go rater is live-verified against Stripe's invoices; every other language's rater must reproduce these exactly (the money must match).",
+  "vectors": [
+    { "name": "per-unit integer", "price": { "amount": 2000 }, "quantity": 3, "expect": { "amount": 6000 } },
+    { "name": "per-unit zero quantity", "price": { "amount": 2000 }, "quantity": 0, "expect": { "amount": 0 } },
+    { "name": "per-unit fractional (0.4c x 1000)", "price": { "amountDecimal": "0.4" }, "quantity": 1000, "expect": { "amount": 400 } },
+    { "name": "per-unit fractional rounds half up (0.5 x 3 = 1.5)", "price": { "amountDecimal": "0.5" }, "quantity": 3, "expect": { "amount": 2 } },
+
+    { "name": "graduated within tier 1", "price": { "tiersMode": "graduated", "tiers": [{ "upTo": 10, "amountDecimal": "100" }, { "upTo": "inf", "amountDecimal": "50" }] }, "quantity": 5, "expect": { "amount": 500 } },
+    { "name": "graduated on the tier-1 boundary", "price": { "tiersMode": "graduated", "tiers": [{ "upTo": 10, "amountDecimal": "100" }, { "upTo": "inf", "amountDecimal": "50" }] }, "quantity": 10, "expect": { "amount": 1000 } },
+    { "name": "graduated across two tiers", "price": { "tiersMode": "graduated", "tiers": [{ "upTo": 10, "amountDecimal": "100" }, { "upTo": "inf", "amountDecimal": "50" }] }, "quantity": 15, "expect": { "amount": 1250 } },
+    { "name": "graduated with a per-tier flat", "price": { "tiersMode": "graduated", "tiers": [{ "upTo": 10, "amountDecimal": "100", "flatAmount": 500 }, { "upTo": "inf", "amountDecimal": "50" }] }, "quantity": 5, "expect": { "amount": 1000 } },
+
+    { "name": "volume in tier 1", "price": { "tiersMode": "volume", "tiers": [{ "upTo": 10, "amountDecimal": "100" }, { "upTo": "inf", "amountDecimal": "50" }] }, "quantity": 5, "expect": { "amount": 500 } },
+    { "name": "volume on the tier-1 boundary", "price": { "tiersMode": "volume", "tiers": [{ "upTo": 10, "amountDecimal": "100" }, { "upTo": "inf", "amountDecimal": "50" }] }, "quantity": 10, "expect": { "amount": 1000 } },
+    { "name": "volume into tier 2 (all units at tier-2 rate)", "price": { "tiersMode": "volume", "tiers": [{ "upTo": 10, "amountDecimal": "100" }, { "upTo": "inf", "amountDecimal": "50" }] }, "quantity": 15, "expect": { "amount": 750 } },
+
+    { "name": "metered sum with included free tier (7 usage, 5 free)", "price": { "tiersMode": "graduated", "tiers": [{ "upTo": 5, "amountDecimal": "0" }, { "upTo": "inf", "amountDecimal": "800" }] }, "usage": [{ "quantity": 3, "at": 1 }, { "quantity": 4, "at": 2 }], "formula": "sum", "expect": { "amount": 1600 } },
+    { "name": "metered within included quota -> free", "price": { "tiersMode": "graduated", "tiers": [{ "upTo": 5, "amountDecimal": "0" }, { "upTo": "inf", "amountDecimal": "800" }] }, "usage": [{ "quantity": 4, "at": 1 }], "formula": "sum", "expect": { "amount": 0 } },
+    { "name": "metered count (3 events x per-unit 100)", "price": { "amount": 100 }, "usage": [{ "quantity": 10, "at": 1 }, { "quantity": 20, "at": 2 }, { "quantity": 5, "at": 3 }], "formula": "count", "expect": { "amount": 300 } },
+    { "name": "metered last (latest by timestamp = 20, x100)", "price": { "amount": 100 }, "usage": [{ "quantity": 10, "at": 1 }, { "quantity": 20, "at": 3 }, { "quantity": 5, "at": 2 }], "formula": "last", "expect": { "amount": 2000 } }
+  ]
+}

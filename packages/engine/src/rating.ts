@@ -1,0 +1,97 @@
+// The self-managed rater — the TS twin of the Go `rating` package, kept in
+// lockstep by the shared conformance vectors (conformance/rating/vectors.json).
+// Amounts are in the currency's smallest unit.
+
+export type Tier = { upTo: number | "inf"; amountDecimal?: string; flatAmount?: number };
+
+export type PriceVersion = {
+  amount?: number; // per-unit integer
+  amountDecimal?: string; // fractional per-unit (Stripe unit_amount_decimal)
+  tiersMode?: "graduated" | "volume";
+  tiers?: Tier[];
+};
+
+export type Line = { description: string; quantity: number; amount: number };
+export type Charge = { amount: number; lines: Line[] };
+
+// Exact decimal math via BigInt fractions — mirrors the Go rater's math/big.Rat
+// so fractional per-unit prices don't drift; rounded half-up to the smallest unit.
+type Frac = { n: bigint; d: bigint };
+
+function parseDec(s: string): Frac {
+  const neg = s.startsWith("-");
+  const t = neg ? s.slice(1) : s;
+  const [i, f = ""] = t.split(".");
+  const n = BigInt((i || "0") + f) * (neg ? -1n : 1n);
+  return { n, d: 10n ** BigInt(f.length) };
+}
+const fracAdd = (a: Frac, b: Frac): Frac => ({ n: a.n * b.d + b.n * a.d, d: a.d * b.d });
+const fracMulInt = (a: Frac, k: bigint): Frac => ({ n: a.n * k, d: a.d });
+// round half-up (amounts are non-negative): floor((n/d) + 1/2).
+const roundHalfUp = (a: Frac): number => Number((2n * a.n + a.d) / (2n * a.d));
+
+function tierBound(t: Tier): { up: number; inf: boolean } {
+  if (t.upTo === "inf" || t.upTo == null) return { up: 0, inf: true };
+  return { up: Number(t.upTo), inf: false };
+}
+
+function tierSubtotal(t: Tier, units: number): Frac {
+  let sub: Frac = { n: 0n, d: 1n };
+  if (t.amountDecimal) sub = fracMulInt(parseDec(t.amountDecimal), BigInt(units));
+  if (t.flatAmount) sub = fracAdd(sub, { n: BigInt(t.flatAmount), d: 1n });
+  return sub;
+}
+
+/** ratePrice computes the charge for `quantity` units of a price version. */
+export function ratePrice(v: PriceVersion, quantity: number): Charge {
+  if (quantity < 0) throw new Error(`rating: negative quantity ${quantity}`);
+  if (!v.tiers || v.tiers.length === 0) return ratePerUnit(v, quantity);
+  if (v.tiersMode === "graduated") return rateGraduated(v.tiers, quantity);
+  if (v.tiersMode === "volume") return rateVolume(v.tiers, quantity);
+  throw new Error(`rating: unknown tiers_mode ${v.tiersMode}`);
+}
+
+function ratePerUnit(v: PriceVersion, q: number): Charge {
+  const total = v.amountDecimal
+    ? roundHalfUp(fracMulInt(parseDec(v.amountDecimal), BigInt(q)))
+    : (v.amount ?? 0) * q;
+  return { amount: total, lines: [{ description: "per unit", quantity: q, amount: total }] };
+}
+
+// each tier's rate applies to the units that fall within its band.
+function rateGraduated(tiers: Tier[], q: number): Charge {
+  const lines: Line[] = [];
+  let total: Frac = { n: 0n, d: 1n };
+  let lower = 0;
+  let remaining = q;
+  for (let i = 0; i < tiers.length; i++) {
+    const { up, inf } = tierBound(tiers[i]);
+    let band = remaining;
+    if (!inf) {
+      const cap = up - lower;
+      if (cap < band) band = cap;
+    }
+    if (band < 0) band = 0;
+    if (band > 0) {
+      const sub = tierSubtotal(tiers[i], band);
+      total = fracAdd(total, sub);
+      lines.push({ description: `tier ${i + 1}`, quantity: band, amount: roundHalfUp(sub) });
+      remaining -= band;
+    }
+    lower = up;
+    if (inf || remaining <= 0) break;
+  }
+  return { amount: roundHalfUp(total), lines };
+}
+
+// the whole quantity is charged at the single tier it falls into.
+function rateVolume(tiers: Tier[], q: number): Charge {
+  for (let i = 0; i < tiers.length; i++) {
+    const { up, inf } = tierBound(tiers[i]);
+    if (inf || q <= up) {
+      const amt = roundHalfUp(tierSubtotal(tiers[i], q));
+      return { amount: amt, lines: [{ description: `tier ${i + 1}`, quantity: q, amount: amt }] };
+    }
+  }
+  throw new Error(`rating: quantity ${q} exceeds all volume tiers`);
+}
