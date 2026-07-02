@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "PROJECT_NAME",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-06-01",
+  "observability": { "enabled": true },
+
+  // Run one engine tick every 15 minutes (monthly billing is low-frequency).
+  "triggers": { "crons": ["*/15 * * * *"] },
+
+  // Create with `wrangler d1 create PROJECT_NAME` and paste the returned id here.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "PROJECT_NAME", "database_id": "<wrangler d1 create PROJECT_NAME>" }
+  ]
+
+  // Secrets: wrangler secret put STRIPE_API_KEY  /  STRIPE_WEBHOOK_SECRET
+}
