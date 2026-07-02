@@ -11,7 +11,7 @@ MonetaKit is pricing & subscriptions as code: author a [Planfile](https://planfi
 ## 1. Install
 
 ```bash
-npm i -g monetakit          # or: curl -fsSL monetakit.sh/install | sh
+npm i -g monetakit          # or: curl -fsSL monetakit.dev/install | sh
 npm i @monetakit/sdk
 ```
 

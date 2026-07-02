@@ -8,7 +8,7 @@
 
 ```bash
 # the moneta CLI (single static binary) + the runtime SDK
-npm i -g monetakit          # or: curl -fsSL monetakit.sh/install | sh
+npm i -g monetakit          # or: curl -fsSL monetakit.dev/install | sh
 npm i @monetakit/sdk
 ```
 
