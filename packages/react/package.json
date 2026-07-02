@@ -1,0 +1,19 @@
+{
+  "name": "@monetakit/react",
+  "version": "0.0.0",
+  "description": "React bindings for MonetaKit — <Gate>, useEntitlement, <PricingTable>, with feature-name types generated from your Planfile.",
+  "keywords": ["monetakit", "react", "entitlements", "paywall", "feature-gating"],
+  "type": "module",
+  "main": "./src/index.ts",
+  "license": "MIT",
+  "publishConfig": { "access": "public" },
+  "peerDependencies": { "react": ">=18" },
+  "dependencies": { "@monetakit/sdk": "*" },
+  "devDependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/*.test.ts"
+  }
+}
