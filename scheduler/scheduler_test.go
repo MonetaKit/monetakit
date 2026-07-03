@@ -276,7 +276,7 @@ func TestTick_notifyChargedAndSkipped(t *testing.T) {
 	defer st.Close()
 	got := map[string]string{}
 	opt := Options{Notify: func(e Event) { got[e.Subscription] = e.Type }}
-	must(t, st.Upsert(sub("ok", 100, lines(t, seats()))))     // charges 8000
+	must(t, st.Upsert(sub("ok", 100, lines(t, seats()))))      // charges 8000
 	must(t, st.Upsert(sub("zero", 100, lines(t, metered(4))))) // within included -> 0
 
 	Tick(st, &fakeGW{result: adapterkit.ChargeResult{Status: "succeeded", ProviderRef: "pi_1"}}, 150, opt)
