@@ -1,6 +1,6 @@
 {
   "name": "@monetakit/engine",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Self-managed billing engine (rating + period processing) for edge runtimes — the TS twin of the Go engine, kept in lockstep by shared conformance vectors. Runs on Cloudflare Workers (Cron + D1).",
   "keywords": [
     "monetakit",
