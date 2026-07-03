@@ -1,11 +1,29 @@
 import { processPeriod, type Gateway } from "./engine.ts";
 import type { Store } from "./store.ts";
 
+/** Event is a billing/dunning lifecycle notification emitted by a tick. */
+export type Event = {
+  // charged: first-attempt success | recovered: success after failed attempts |
+  // failed: a decline that will be retried | past_due: dunning exhausted, frozen |
+  // skipped: zero total.
+  type: "charged" | "recovered" | "failed" | "past_due" | "skipped";
+  subscription: string;
+  periodStart: number;
+  attempt: number;
+  amount: number;
+  currency: string;
+  providerRef?: string;
+};
+
 export type TickOptions = {
   leaseSeconds?: number; // crash-recovery lease on a claim (default 300)
   worker?: string; // lease owner (default "monetakit-worker")
   maxPerTick?: number; // bound catch-up (default 1000)
   retrySchedule?: number[]; // dunning backoff (seconds) per failed charge; default 1d,3d,5d
+  // notify, if set, is called after each period resolves — email/downgrade on
+  // "past_due", thank on "recovered", etc. Awaited; a thrown notification is logged
+  // to errors and never blocks the tick.
+  notify?: (e: Event) => void | Promise<void>;
 };
 
 export type TickResult = { attempted: number; errors: string[] };
@@ -50,14 +68,24 @@ export async function tick(store: Store, gw: Gateway, now: number, opt: TickOpti
       });
       const status = res.skipped ? "skipped" : res.charge?.status ?? "unknown";
       const charge = { amount: res.amount, status, providerRef: res.charge?.providerRef };
+      const base = {
+        subscription: claimed.subscription,
+        periodStart: claimed.periodStart,
+        attempt: claimed.attempts,
+        amount: res.amount,
+        currency: claimed.currency,
+        providerRef: res.charge?.providerRef,
+      };
 
       // A decline enters dunning: retry with backoff, then freeze past_due.
       if (status === "failed") {
         if (claimed.attempts < retrySchedule.length) {
           await store.reschedule(claimed.subscription, now + retrySchedule[claimed.attempts], claimed.attempts + 1);
+          await emit(opt, errors, { ...base, type: "failed" });
         } else {
           const next = claimed.periodStart + claimed.intervalSeconds;
           await store.complete(claimed.subscription, claimed.periodStart, charge, next, now, "past_due");
+          await emit(opt, errors, { ...base, type: "past_due" });
         }
         continue;
       }
@@ -65,10 +93,23 @@ export async function tick(store: Store, gw: Gateway, now: number, opt: TickOpti
       // Succeeded or skipped: resolve and advance to the next period.
       const next = claimed.periodStart + claimed.intervalSeconds;
       await store.complete(claimed.subscription, claimed.periodStart, charge, next, now, "active");
+      const type = res.skipped ? "skipped" : claimed.attempts > 0 ? "recovered" : "charged";
+      await emit(opt, errors, { ...base, type });
     } catch (e) {
       // system error (not a decline): leave the lease -> retried after it expires.
       errors.push(`${claimed.subscription}: ${e}`);
     }
   }
   return { attempted, errors };
+}
+
+// emit runs the notify hook after a resolution — a notification failure is logged,
+// never fatal (the period already resolved durably).
+async function emit(opt: TickOptions, errors: string[], e: Event): Promise<void> {
+  if (!opt.notify) return;
+  try {
+    await opt.notify(e);
+  } catch (err) {
+    errors.push(`notify ${e.subscription} ${e.type}: ${err}`);
+  }
 }

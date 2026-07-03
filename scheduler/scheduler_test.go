@@ -231,6 +231,60 @@ func TestTick_dunningRecoversThenAdvances(t *testing.T) {
 	}
 }
 
+func TestTick_notifyDunningToPastDue(t *testing.T) {
+	st := newStore(t)
+	defer st.Close()
+	var got []Event
+	opt := Options{RetrySchedule: []int64{10, 20}, Notify: func(e Event) { got = append(got, e) }}
+	gw := &fakeGW{result: adapterkit.ChargeResult{Status: "failed", ProviderRef: "pi_dead"}}
+	must(t, st.Upsert(sub("a", 100, lines(t, seats()))))
+
+	Tick(st, gw, 150, opt) // failed
+	Tick(st, gw, 165, opt) // failed
+	Tick(st, gw, 190, opt) // past_due
+
+	var types []string
+	for _, e := range got {
+		types = append(types, e.Type)
+	}
+	if len(got) != 3 || types[0] != "failed" || types[1] != "failed" || types[2] != "past_due" {
+		t.Fatalf("dunning events: %v", types)
+	}
+	if e := got[2]; e.Attempt != 2 || e.ProviderRef != "pi_dead" || e.Amount != 8000 || e.Currency != "usd" {
+		t.Errorf("past_due event detail: %+v", e)
+	}
+}
+
+func TestTick_notifyRecovered(t *testing.T) {
+	st := newStore(t)
+	defer st.Close()
+	var types []string
+	opt := Options{RetrySchedule: []int64{10, 20}, Notify: func(e Event) { types = append(types, e.Type) }}
+	gw := &flakyGW{fail: 1} // fails once, then succeeds
+	must(t, st.Upsert(sub("a", 100, lines(t, seats()))))
+
+	Tick(st, gw, 150, opt) // failed
+	Tick(st, gw, 165, opt) // recovered
+
+	if len(types) != 2 || types[0] != "failed" || types[1] != "recovered" {
+		t.Errorf("recovery events: %v", types)
+	}
+}
+
+func TestTick_notifyChargedAndSkipped(t *testing.T) {
+	st := newStore(t)
+	defer st.Close()
+	got := map[string]string{}
+	opt := Options{Notify: func(e Event) { got[e.Subscription] = e.Type }}
+	must(t, st.Upsert(sub("ok", 100, lines(t, seats()))))     // charges 8000
+	must(t, st.Upsert(sub("zero", 100, lines(t, metered(4))))) // within included -> 0
+
+	Tick(st, &fakeGW{result: adapterkit.ChargeResult{Status: "succeeded", ProviderRef: "pi_1"}}, 150, opt)
+	if got["ok"] != "charged" || got["zero"] != "skipped" {
+		t.Errorf("events: %+v", got)
+	}
+}
+
 func TestTick_poisonLeasedOthersProcessed(t *testing.T) {
 	st := newStore(t)
 	defer st.Close()

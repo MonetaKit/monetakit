@@ -16,7 +16,20 @@ const now = () => Math.floor(Date.now() / 1000);
 export default {
   // Cron Trigger -> one engine tick.
   async scheduled(_c: ScheduledController, env: Env): Promise<void> {
-    const res = await tick(d1Store(env.DB), stripeGateway(env.STRIPE_API_KEY), now());
+    const res = await tick(d1Store(env.DB), stripeGateway(env.STRIPE_API_KEY), now(), {
+      // React to billing lifecycle events. A declined charge is retried on a
+      // backoff schedule (dunning); "past_due" means the retries were exhausted —
+      // the moment to email the customer or downgrade them. "recovered" means a
+      // retry finally went through.
+      notify: async (e) => {
+        if (e.type === "past_due" || e.type === "recovered") {
+          console.log(`billing: ${e.subscription} -> ${e.type}`);
+          // e.g. await fetch("https://your-app.example/billing-events", {
+          //   method: "POST", body: JSON.stringify(e),
+          // });
+        }
+      },
+    });
     console.log(`tick: attempted=${res.attempted}, errors=${res.errors.length}`);
     for (const e of res.errors) console.error("tick error:", e);
   },

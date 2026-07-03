@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tick } from "../src/scheduler.ts";
+import { tick, type Event } from "../src/scheduler.ts";
 import type { Gateway } from "../src/engine.ts";
 import { freshStore, seatsLines } from "./_fake.ts";
 
@@ -81,4 +81,47 @@ test("tick: a decline that recovers on retry resolves succeeded and advances", a
   assert.equal(led[0].providerRef, "pi_ok");
   const c = await s.claimDue(200, 60, "w"); // next period fresh, attempts reset
   assert.equal(c?.attempts, 0);
+});
+
+test("tick notify: dunning emits failed... then past_due (with detail)", async () => {
+  const s = await freshStore();
+  const events: Event[] = [];
+  const opt = { retrySchedule: [10, 20], notify: (e: Event) => { events.push(e); } };
+  await s.upsert({ id: "a", customer: "c", currency: "usd", lines: seatsLines, intervalSeconds: 100, nextDueAt: 100 });
+  const fail: Gateway = async () => ({ status: "failed", providerRef: "pi_dead" });
+
+  await tick(s, fail, 150, opt); // failed
+  await tick(s, fail, 165, opt); // failed
+  await tick(s, fail, 190, opt); // past_due
+
+  assert.deepEqual(events.map((e) => e.type), ["failed", "failed", "past_due"]);
+  assert.equal(events[2].providerRef, "pi_dead");
+  assert.equal(events[2].attempt, 2);
+  assert.equal(events[2].amount, 8000);
+});
+
+test("tick notify: a recovered charge emits recovered; a first success emits charged", async () => {
+  const s = await freshStore();
+  const types: string[] = [];
+  const opt = { retrySchedule: [10, 20], notify: (e: Event) => { types.push(e.type); } };
+  await s.upsert({ id: "a", customer: "c", currency: "usd", lines: seatsLines, intervalSeconds: 100, nextDueAt: 100 });
+  let n = 0;
+  const gw: Gateway = async () => (++n <= 1 ? { status: "failed" } : { status: "succeeded", providerRef: "pi_ok" });
+
+  await tick(s, gw, 150, opt); // failed
+  await tick(s, gw, 165, opt); // recovered (advances to 200)
+  await tick(s, gw, 250, opt); // charged (fresh period, attempts 0)
+
+  assert.deepEqual(types, ["failed", "recovered", "charged"]);
+});
+
+test("tick notify: a throwing notify is logged, never fatal", async () => {
+  const s = await freshStore();
+  await s.upsert({ id: "a", customer: "c", currency: "usd", lines: seatsLines, intervalSeconds: 100, nextDueAt: 100 });
+  const r = await tick(s, async () => ({ status: "succeeded" }), 150, { notify: () => { throw new Error("boom"); } });
+
+  assert.equal(r.attempted, 1);
+  assert.ok(r.errors.some((e) => e.includes("notify")));
+  // the period still resolved + advanced despite the notify failure
+  assert.equal((await tick(s, async () => ({ status: "succeeded" }), 150, {})).attempted, 0);
 });

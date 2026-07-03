@@ -54,7 +54,9 @@ isn't pure profit, you take on some billing logic:
 
 - **Dunning is built in**: a declined charge is retried on a backoff schedule
   (default 1d/3d/5d), and the subscription is marked `past_due` once the schedule
-  is exhausted — configure it with `tick(..., { retrySchedule })`.
+  is exhausted — configure it with `tick(..., { retrySchedule })`. A `notify` hook
+  fires on `past_due` / `recovered` (and `charged` / `failed` / `skipped`) so you
+  can email or downgrade — see `scheduled()` in `src/index.ts`.
 - **SCA / 3-D Secure**: an off-session charge on a card that needs authentication
   fails and can't be recovered off-session — it needs an on-session flow you build.
   Low exposure for US cards, high for EU.

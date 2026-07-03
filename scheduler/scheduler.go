@@ -24,6 +24,29 @@ type Options struct {
 	// charge before retrying. len is the number of retries — after the last one a
 	// still-failing subscription is marked past_due. Default: 1d, 3d, 5d.
 	RetrySchedule []int64
+
+	// Notify, if set, is called after each period resolves — the hook to email or
+	// downgrade on "past_due", thank a customer on "recovered", etc. It runs
+	// synchronously in the tick after the durable state change, so keep it quick
+	// (fan out to a queue/goroutine for slow work) and non-panicking.
+	Notify func(Event)
+}
+
+// Event is a billing/dunning lifecycle notification emitted by a tick.
+type Event struct {
+	// Type is one of:
+	//   charged   — first-attempt success
+	//   recovered — success after one or more failed attempts (dunning recovery)
+	//   failed    — a declined attempt that will be retried
+	//   past_due  — dunning exhausted; the subscription is now frozen
+	//   skipped   — zero total, no charge attempted
+	Type         string `json:"type"`
+	Subscription string `json:"subscription"`
+	PeriodStart  int64  `json:"periodStart"`
+	Attempt      int64  `json:"attempt"`
+	Amount       int64  `json:"amount"`
+	Currency     string `json:"currency"`
+	ProviderRef  string `json:"providerRef,omitempty"`
 }
 
 // DefaultRetrySchedule retries a declined charge after 1, 3, then 5 days (4 total
@@ -100,6 +123,7 @@ func runOne(st store.Store, gw engine.Gateway, now int64, opt Options) (attempte
 	}
 
 	ch := store.Charge{Amount: res.Amount, Status: outcome(res), ProviderRef: res.Charge.ProviderRef}
+	ev := Event{Subscription: c.Subscription, PeriodStart: c.PeriodStart, Attempt: c.Attempts, Amount: res.Amount, Currency: c.Currency, ProviderRef: ch.ProviderRef}
 
 	// A decline (not skipped, not succeeded) enters dunning: retry with backoff,
 	// then give up (past_due) after the schedule is exhausted. Everything else
@@ -110,6 +134,8 @@ func runOne(st store.Store, gw engine.Gateway, now int64, opt Options) (attempte
 			if err := st.Reschedule(c.Subscription, retryAt, c.Attempts+1); err != nil {
 				return true, fmt.Errorf("scheduler: %s reschedule: %w", c.Subscription, err)
 			}
+			ev.Type = "failed"
+			emit(opt, ev)
 			return true, nil
 		}
 		// exhausted: record the final failure and freeze the subscription.
@@ -117,6 +143,8 @@ func runOne(st store.Store, gw engine.Gateway, now int64, opt Options) (attempte
 		if err := st.Complete(c.Subscription, c.PeriodStart, ch, next, now, "past_due"); err != nil {
 			return true, fmt.Errorf("scheduler: %s complete: %w", c.Subscription, err)
 		}
+		ev.Type = "past_due"
+		emit(opt, ev)
 		return true, nil
 	}
 
@@ -125,7 +153,22 @@ func runOne(st store.Store, gw engine.Gateway, now int64, opt Options) (attempte
 	if err := st.Complete(c.Subscription, c.PeriodStart, ch, next, now, "active"); err != nil {
 		return true, fmt.Errorf("scheduler: %s complete: %w", c.Subscription, err)
 	}
+	switch {
+	case res.Skipped:
+		ev.Type = "skipped"
+	case c.Attempts > 0:
+		ev.Type = "recovered" // succeeded after prior failed attempts
+	default:
+		ev.Type = "charged"
+	}
+	emit(opt, ev)
 	return true, nil
+}
+
+func emit(opt Options, ev Event) {
+	if opt.Notify != nil {
+		opt.Notify(ev)
+	}
 }
 
 func outcome(res engine.Result) string {
