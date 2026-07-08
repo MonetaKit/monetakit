@@ -352,3 +352,36 @@ func TestCheckHappyPath(t *testing.T) {
 		t.Errorf("well-behaved provider violated: %v", vs)
 	}
 }
+
+// Malformed fixtures are loud violations, never silent preference.
+func TestRunScenarioMalformedFixtures(t *testing.T) {
+	tgt := target(chargeReturning(adapterkit.ChargeResult{Status: "succeeded", ProviderRef: "r"}, nil))
+
+	vs := runScenario(t, tgt, Scenario{ID: "", Charge: &ChargeFixture{Token: "t", Currency: "jpy", IdempotencyKey: "k"}})
+	wantLaws(t, vs, "SCN-INVALID")
+
+	both := Scenario{ID: "CHG-01",
+		Charge:  &ChargeFixture{Token: "t", Currency: "jpy", IdempotencyKey: "k"},
+		Webhook: &WebhookFixture{Payload: []byte(`{}`)}}
+	if vs := runScenario(t, tgt, both); len(vs) != 1 {
+		t.Errorf("both fixtures set: violations = %v, want exactly 1", vs)
+	}
+
+	if vs := runScenario(t, tgt, Scenario{ID: "CHG-01"}); len(vs) != 1 {
+		t.Errorf("no fixture set: violations = %v, want exactly 1", vs)
+	}
+}
+
+// The probe currency is derived, not assumed: declaring "xxx" must not blind
+// the law.
+func TestUndeclaredCurrencyDerivation(t *testing.T) {
+	caps := withCurrency(validCaps(), "xxx", adapterkit.CurrencyLimit{})
+	caps.Currencies["aaa"] = adapterkit.CurrencyLimit{}
+	code := undeclaredCurrency(caps)
+	if code == "" {
+		t.Fatal("no code derived")
+	}
+	if _, declared := caps.Currencies[code]; declared {
+		t.Errorf("derived %q is declared", code)
+	}
+}

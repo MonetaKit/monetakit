@@ -261,7 +261,14 @@ func RequiredScenarios(caps adapterkit.Capabilities) []string {
 // --- Scenario execution ---
 
 // runScenario replays one fixture and asserts the harness-owned invariants.
+// Malformed fixtures fail loudly — a certification harness never guesses.
 func runScenario(t testing.TB, target Target, sc Scenario) []Violation {
+	if sc.ID == "" {
+		return []Violation{violate("SCN-INVALID", "scenario with an empty id")}
+	}
+	if sc.Charge != nil && sc.Webhook != nil {
+		return []Violation{violate(sc.ID, "scenario sets both charge and webhook fixtures — exactly one")}
+	}
 	switch {
 	case sc.Charge != nil:
 		return runChargeScenario(t, target, sc)
@@ -373,7 +380,7 @@ func lawUnsupportedCurrency(t testing.TB, target Target, caps adapterkit.Capabil
 		return nil // SCN-REQUIRED already flags the missing CHG-01
 	}
 	fx := *base
-	fx.Currency = "xxx" // ISO 4217 reserved no-currency code — never declarable
+	fx.Currency = undeclaredCurrency(caps)
 	res, err, calls := chargeAgainst(t, target, nil, fx)
 	var vs []Violation
 	if err == nil {
@@ -383,6 +390,23 @@ func lawUnsupportedCurrency(t testing.TB, target Target, caps adapterkit.Capabil
 		vs = append(vs, violate("CUR-REJECT", "charge in undeclared currency hit the wire %d time(s); reject before the network", calls))
 	}
 	return vs
+}
+
+// undeclaredCurrency returns a 3-letter code guaranteed absent from
+// caps.Currencies (no assumption that any particular code, "xxx" included,
+// went undeclared).
+func undeclaredCurrency(caps adapterkit.Capabilities) string {
+	for a := 'a'; a <= 'z'; a++ {
+		for b := 'a'; b <= 'z'; b++ {
+			for c := 'a'; c <= 'z'; c++ {
+				code := string([]rune{a, b, c})
+				if _, ok := caps.Currencies[code]; !ok {
+					return code
+				}
+			}
+		}
+	}
+	return "" // unreachable: 17576 codes cannot all be declared
 }
 
 // chargeAgainst runs one Charge against a canned server, returning the result
