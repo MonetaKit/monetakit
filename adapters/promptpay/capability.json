@@ -1,0 +1,11 @@
+{
+  "displayName": "PromptPay",
+  "recurringEngine": "none",
+  "hasCatalog": false,
+  "immutablePrices": false,
+  "usageMetering": false,
+  "nativeEntitlements": false,
+  "apiCreatablePlans": false,
+  "tieredPricing": "none",
+  "multiPhase": false
+}

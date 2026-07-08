@@ -78,7 +78,13 @@ moneta drift            # out-of-band catalog-edit timeline (from the webhook dr
   graduated / volume / metered usage), charges the saved card **off-session**, and records it in an
   idempotent ledger. Backends: **SQLite, Postgres, and Cloudflare D1** behind one conformance suite
   (Postgres uses `FOR UPDATE SKIP LOCKED`; SQLite/D1 an atomic `UPDATE … RETURNING` — writes serialize).
-- **Drift detection.** Out-of-band edits in Stripe are caught **in real time** from webhooks
+- **PromptPay (Thailand).** First-class support for the QR rail most Thais actually pay on — not just
+  cards. `adapters/promptpay` generates a standards-compliant **EMVCo Merchant-Presented PromptPay QR**
+  (mobile / national-ID / e-wallet proxy, THB, CRC-16/CCITT), and the same generator ships in the
+  TypeScript SDK (`promptPayQR(...)`) so Node / edge apps build QRs natively — Go and TS kept bit-for-bit
+  identical by shared conformance vectors. Today this covers **one-time** payments; a `paid` webhook
+  normalizes settlement. Live-acquirer wiring (Omise / GBPrimePay), signature verification, and recurring
+  on PromptPay are the next slices (see Roadmap). Out-of-band edits in Stripe are caught **in real time** from webhooks
   (Terraform can only poll), classified `display` (tolerable) vs `structural` — with the count of
   **active subscriptions affected** as the major-impact indicator — appended to a versioned ledger,
   shown by `moneta drift`.
@@ -126,6 +132,7 @@ cmd/webhookd/     test-mode webhook receiver + real-time drift monitor
 planfile/         the Planfile format: IR, HCL compile/decompile, validate, currency/amount rules
 adapterkit/       PaymentProvider + optional UsageReporter / WebhookParser / DriftDetector
 adapters/stripe/  tier: core (stripe-go) — Read/Apply, meters, ParseWebhook, DetectDrift
+adapters/promptpay/ tier: core — Thailand push rail: EMVCo QR generator, one-time Charge, ParseWebhook
 core/             diff/plan, plan --json + drift ledger, id-writeback, migration ledger, affected-subs
 schema/           ir / capabilities / plan / drift  (versioned neutral contract)
 rating/           self-managed rater: per-unit / graduated / volume tiers + usage aggregation
@@ -133,7 +140,7 @@ engine/           period processor: rate + off-session charge for one subscripti
 store/            durable queue + idempotent ledger — SQLite & Postgres (one conformance suite)
 scheduler/        the engine loop: claim due -> ProcessPeriod -> record
 cmd/planfiled/    the self-managed recurring engine daemon (SQLite/Postgres + HTTP + timer)
-packages/sdk/     @monetakit/sdk — check / checkout / webhook / catalog (+ conformance vectors)
+packages/sdk/     @monetakit/sdk — check / checkout / webhook / catalog / promptPayQR (+ conformance vectors)
 packages/react/   @monetakit/react — Gate / useEntitlement / PricingTable (types via moneta codegen)
 examples/         reference/Planfile, hono-cloudflare/, vite-react/  (compiled to planfile.lock.json)
 docs/             planfile/ (format), monetakit/ (product + output contract)
@@ -142,7 +149,9 @@ website/          planfile.dev + monetakit.dev docs sites (Kura; pull docs/ via 
 
 ## Adapter tiers
 
-- **core** — bundled in the CLI, the reference, highest bar. Today: **Stripe** (via `stripe-go`).
+- **core** — bundled in the CLI, the reference, highest bar. Today: **Stripe** (via `stripe-go`) and
+  **PromptPay** (Thailand — one-time QR, THB; the push-rail counterpart that forced the adapter contract
+  to stop assuming card-style off-session pulls).
 - **official** — first-party, installed on demand. *Planned: PayPal.*
 - **community** — third-party `monetakit-adapter-*`, built against `@monetakit/adapter-kit` and
   validated by the conformance suite.
@@ -150,7 +159,11 @@ website/          planfile.dev + monetakit.dev docs sites (Kura; pull docs/ via 
 ## Roadmap
 
 - **Dunning & invoicing** — retry failed ledger charges with backoff; emit invoices from the ledger.
-- **PayPal adapter** (Rule-of-Three for the `adapterkit` interface).
+- **PromptPay, end to end** — wire a live acquirer (Omise / GBPrimePay), verify webhook signatures, and
+  add a **recurring** mode for push rails (per-period QR + reminder + reconcile) — subscriptions where
+  Stripe Billing can't go.
+- **PayPal adapter** (a further check on the `adapterkit` interface; PromptPay already forced out the
+  first round of Stripe-isms).
 - **More runtime targets** — Next.js / TanStack Start examples (the SDK already runs there).
 
 Docs: **[monetakit.dev](https://monetakit.dev)** (product) · **[planfile.dev](https://planfile.dev)**

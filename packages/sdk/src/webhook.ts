@@ -5,11 +5,13 @@
 // adapter's (conformance-checked), so every language SDK agrees.
 
 export interface WebhookEvent {
-  type: "subscribed" | "updated" | "canceled" | "payment_failed" | "ignored";
+  type: "subscribed" | "updated" | "canceled" | "payment_failed" | "paid" | "ignored";
   raw: string; // original PSP event type
   customer?: string;
   subscriptionId?: string;
   priceKey?: string; // our logical key, from the price's pac.key metadata
+  paymentRef?: string; // one-time inbound payment id (type "paid")
+  amount?: number; // smallest currency unit (type "paid")
 }
 
 export interface ParseOptions {

@@ -22,8 +22,8 @@ certified ports held to these files.
 - **`entitlements/`** — `check(plan, customer, feature) → CheckResult`. Consumer:
   the reference TS SDK (`@monetakit/sdk`); future generated SDKs
   (Go/Ruby/PHP/Python/…) must run these too.
-- **`adapters/`** *(planned)* — scenarios each PSP adapter must pass via the
-  `adapterkit` conformance harness.
+- **`adapters/`** — scenarios each PSP adapter must pass via the `adapterkit`
+  conformance harness. PromptPay ships the first vectors (`adapters/promptpay/`).
 
 Vectors are plain JSON so any language can load them. Adding a behavior means adding
 a vector here first.

@@ -18,3 +18,16 @@ func TestMain(m *testing.M) {
 func TestScripts(t *testing.T) {
 	testscript.Run(t, testscript.Params{Dir: "testdata/script"})
 }
+
+func TestProviderForPromptPay(t *testing.T) {
+	p := providerFor("promptpay")
+	if p == nil {
+		t.Fatal("providerFor(\"promptpay\") returned nil")
+	}
+	if p.Name() != "promptpay" {
+		t.Errorf("Name() = %q, want promptpay", p.Name())
+	}
+	if got := p.Capabilities().RecurringEngine; got != "none" {
+		t.Errorf("RecurringEngine = %q, want none", got)
+	}
+}
