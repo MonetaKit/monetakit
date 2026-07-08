@@ -18,9 +18,12 @@ const { vectors } = JSON.parse(readFileSync(vectorsPath, "utf8"));
 
 for (const v of vectors) {
   test(`rating: ${v.name}`, () => {
-    const c = v.usage
-      ? rateUsage(v.price, v.usage, v.formula ?? "sum")
-      : ratePrice(v.price, v.quantity);
-    assert.equal(c.amount, v.expect.amount);
+    const rate = () =>
+      v.usage ? rateUsage(v.price, v.usage, v.formula ?? "sum") : ratePrice(v.price, v.quantity);
+    if (v.expect.error) {
+      assert.throws(rate);
+      return;
+    }
+    assert.equal(rate().amount, v.expect.amount);
   });
 }

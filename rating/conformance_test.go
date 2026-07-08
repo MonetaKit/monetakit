@@ -37,6 +37,7 @@ func TestRatingConformance(t *testing.T) {
 			Formula string `json:"formula"`
 			Expect  struct {
 				Amount int64 `json:"amount"`
+				Error  bool  `json:"error"`
 			} `json:"expect"`
 		} `json:"vectors"`
 	}
@@ -66,6 +67,12 @@ func TestRatingConformance(t *testing.T) {
 				c, err = RateUsage(pv, pts, v.Formula)
 			} else {
 				c, err = RatePrice(pv, *v.Quantity)
+			}
+			if v.Expect.Error {
+				if err == nil {
+					t.Errorf("want an error, got amount %d", c.Amount)
+				}
+				return
 			}
 			if err != nil {
 				t.Fatalf("rate: %v", err)

@@ -18,7 +18,13 @@ export type Charge = { amount: number; lines: Line[] };
 // so fractional per-unit prices don't drift; rounded half-up to the smallest unit.
 type Frac = { n: bigint; d: bigint };
 
+// Canonical amount_decimal grammar (Stripe unit_amount_decimal: optional sign,
+// digits, optional fraction). Rejecting anything else — "1.5.5", "1e3" — keeps the
+// TS rater in lockstep with the Go rater's parseDecimal on which strings are money.
+const decimalRe = /^-?\d+(\.\d+)?$/;
+
 function parseDec(s: string): Frac {
+  if (!decimalRe.test(s)) throw new Error(`rating: bad amount_decimal ${s}`);
   const neg = s.startsWith("-");
   const t = neg ? s.slice(1) : s;
   const [i, f = ""] = t.split(".");
@@ -39,7 +45,10 @@ const roundHalfUp = (a: Frac): number => toAmount((2n * a.n + a.d) / (2n * a.d))
 
 function tierBound(t: Tier): { up: number; inf: boolean } {
   if (t.upTo === "inf" || t.upTo == null) return { up: 0, inf: true };
-  return { up: Number(t.upTo), inf: false };
+  // A non-"inf" string upTo (e.g. "100" from raw DB JSON) is rejected, matching the
+  // Go rater — never silently coerced via Number().
+  if (typeof t.upTo !== "number") throw new Error(`rating: non-inf string upTo ${t.upTo}`);
+  return { up: t.upTo, inf: false };
 }
 
 function tierSubtotal(t: Tier, units: number): Frac {

@@ -13,9 +13,28 @@ package rating
 import (
 	"fmt"
 	"math/big"
+	"regexp"
 
 	"github.com/monetakit/monetakit/planfile"
 )
+
+// decimalRe is the canonical amount_decimal grammar (Stripe unit_amount_decimal
+// form: optional sign, digits, optional fraction). big.Rat.SetString would also
+// accept exponent and rational forms ("1e3", "1/3"); we reject those so the Go and
+// TS raters agree on exactly which strings are valid money.
+var decimalRe = regexp.MustCompile(`^-?\d+(\.\d+)?$`)
+
+// parseDecimal parses a strict decimal string into an exact rational.
+func parseDecimal(s string) (*big.Rat, error) {
+	if !decimalRe.MatchString(s) {
+		return nil, fmt.Errorf("rating: bad amount_decimal %q", s)
+	}
+	r, ok := new(big.Rat).SetString(s)
+	if !ok {
+		return nil, fmt.Errorf("rating: bad amount_decimal %q", s)
+	}
+	return r, nil
+}
 
 // Line is one component of a rated charge (a tier band, or the single per-unit line).
 type Line struct {
@@ -52,9 +71,9 @@ func RatePrice(v planfile.PriceVersion, quantity int64) (Charge, error) {
 func ratePerUnit(v planfile.PriceVersion, q int64) (Charge, error) {
 	var total int64
 	if v.AmountDecimal != "" {
-		unit, ok := new(big.Rat).SetString(v.AmountDecimal)
-		if !ok {
-			return Charge{}, fmt.Errorf("rating: bad amount_decimal %q", v.AmountDecimal)
+		unit, err := parseDecimal(v.AmountDecimal)
+		if err != nil {
+			return Charge{}, err
 		}
 		total = roundRat(new(big.Rat).Mul(unit, big.NewRat(q, 1)))
 	} else {
@@ -122,9 +141,9 @@ func rateVolume(tiers []planfile.PriceTier, q int64) (Charge, error) {
 func tierSubtotal(t planfile.PriceTier, units int64) (*big.Rat, error) {
 	sub := new(big.Rat)
 	if t.AmountDecimal != "" {
-		unit, ok := new(big.Rat).SetString(t.AmountDecimal)
-		if !ok {
-			return nil, fmt.Errorf("rating: bad tier amount_decimal %q", t.AmountDecimal)
+		unit, err := parseDecimal(t.AmountDecimal)
+		if err != nil {
+			return nil, err
 		}
 		sub.Mul(unit, big.NewRat(units, 1))
 	}

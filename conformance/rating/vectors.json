@@ -1,5 +1,5 @@
 {
-  "description": "rating: a price version + quantity (licensed) or usage+formula (metered) -> amount, in the currency's smallest unit. The Go rater is live-verified against Stripe's invoices; every other language's rater must reproduce these exactly (the money must match).",
+  "description": "rating: a price version + quantity (licensed) or usage+formula (metered) -> amount, in the currency's smallest unit. The Go rater is live-verified against Stripe's invoices; every other language's rater must reproduce these exactly (the money must match). Vectors with expect.error MUST fail the rater on every implementation (malformed / out-of-domain input) — they pin that the raters agree on what is invalid, not just on amounts.",
   "vectors": [
     { "name": "per-unit integer", "price": { "amount": 2000 }, "quantity": 3, "expect": { "amount": 6000 } },
     { "name": "per-unit zero quantity", "price": { "amount": 2000 }, "quantity": 0, "expect": { "amount": 0 } },
@@ -18,6 +18,13 @@
     { "name": "metered sum with included free tier (7 usage, 5 free)", "price": { "tiersMode": "graduated", "tiers": [{ "upTo": 5, "amountDecimal": "0" }, { "upTo": "inf", "amountDecimal": "800" }] }, "usage": [{ "quantity": 3, "at": 1 }, { "quantity": 4, "at": 2 }], "formula": "sum", "expect": { "amount": 1600 } },
     { "name": "metered within included quota -> free", "price": { "tiersMode": "graduated", "tiers": [{ "upTo": 5, "amountDecimal": "0" }, { "upTo": "inf", "amountDecimal": "800" }] }, "usage": [{ "quantity": 4, "at": 1 }], "formula": "sum", "expect": { "amount": 0 } },
     { "name": "metered count (3 events x per-unit 100)", "price": { "amount": 100 }, "usage": [{ "quantity": 10, "at": 1 }, { "quantity": 20, "at": 2 }, { "quantity": 5, "at": 3 }], "formula": "count", "expect": { "amount": 300 } },
-    { "name": "metered last (latest by timestamp = 20, x100)", "price": { "amount": 100 }, "usage": [{ "quantity": 10, "at": 1 }, { "quantity": 20, "at": 3 }, { "quantity": 5, "at": 2 }], "formula": "last", "expect": { "amount": 2000 } }
+    { "name": "metered last (latest by timestamp = 20, x100)", "price": { "amount": 100 }, "usage": [{ "quantity": 10, "at": 1 }, { "quantity": 20, "at": 3 }, { "quantity": 5, "at": 2 }], "formula": "last", "expect": { "amount": 2000 } },
+
+    { "name": "error: malformed amountDecimal (two dots)", "price": { "amountDecimal": "1.5.5" }, "quantity": 10, "expect": { "error": true } },
+    { "name": "error: exponent amountDecimal is not valid money", "price": { "amountDecimal": "1e3" }, "quantity": 1, "expect": { "error": true } },
+    { "name": "error: non-inf string upTo", "price": { "tiersMode": "graduated", "tiers": [{ "upTo": "100", "amountDecimal": "1" }, { "upTo": "inf", "amountDecimal": "2" }] }, "quantity": 10, "expect": { "error": true } },
+    { "name": "error: negative quantity", "price": { "amount": 100 }, "quantity": -5, "expect": { "error": true } },
+    { "name": "error: unknown tiersMode", "price": { "tiersMode": "bogus", "tiers": [{ "upTo": "inf", "amountDecimal": "1" }] }, "quantity": 3, "expect": { "error": true } },
+    { "name": "error: quantity exceeds all volume tiers (no inf)", "price": { "tiersMode": "volume", "tiers": [{ "upTo": 5, "amountDecimal": "1" }] }, "quantity": 10, "expect": { "error": true } }
   ]
 }
