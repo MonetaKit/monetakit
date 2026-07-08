@@ -43,6 +43,25 @@
           "description": "Per supported billing interval, the maximum interval_count this PSP accepts. Keys are supported intervals (day|week|month|year); values are the count cap. e.g. Stripe {day:365, week:52, month:12, year:1} => interval x count <= 1 year. Absent => no interval constraints declared.",
           "propertyNames": { "enum": ["day", "week", "month", "year"] },
           "additionalProperties": { "type": "integer", "minimum": 1 }
+        },
+        "currencies": {
+          "type": "object",
+          "description": "Currencies this PSP accepts (lowercase ISO 4217 keys) -> per-currency single-charge bounds in the smallest currency unit (an absent/0 side = unbounded). Absent map => no currency constraints declared.",
+          "propertyNames": { "pattern": "^[a-z]{3}$" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "min": { "type": "integer", "minimum": 0 },
+              "max": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "chargeModes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["pull", "push"] },
+          "description": "How money moves on this rail: pull = off-session charge of a vaulted instrument; push = payer-initiated (Charge returns pending + a next Action). Absent => undeclared."
         }
       }
     }
