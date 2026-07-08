@@ -1,0 +1,137 @@
+{
+  "description": "Scripted billing-lifecycle scenarios: seed one subscription, run ticks at fixed times with scripted gateway outcomes, then assert the gateway idempotency keys (in call order), the notify event sequence, the ledger, and probe ticks (does the subscription claim again?). A probe uses an always-succeeding gateway; claims=false pins 'not due' or 'frozen past_due'. Consumed by scheduler/conformance_test.go (Go) and packages/engine/test/scheduler_conformance.test.ts (TS).",
+  "scenarios": [
+    {
+      "name": "a due period is charged, recorded, and advanced one interval",
+      "subscription": {
+        "id": "sub_1",
+        "customer": "cus_1:pm_1",
+        "currency": "usd",
+        "intervalSeconds": 2592000,
+        "nextDueAt": 1700000000,
+        "lines": [{ "key": "base", "price": { "amount": 2000 }, "quantity": 1 }]
+      },
+      "ticks": [{ "now": 1700000000, "gateway": ["succeeded"] }],
+      "expect": {
+        "idempotencyKeys": ["sub_1:1700000000:0"],
+        "events": [{ "type": "charged", "periodStart": 1700000000, "attempt": 0, "amount": 2000 }],
+        "ledger": [{ "periodStart": 1700000000, "amount": 2000, "status": "succeeded" }],
+        "probes": [
+          { "now": 1702591999, "claims": false },
+          { "now": 1702592000, "claims": true }
+        ]
+      }
+    },
+    {
+      "name": "usage within the included quota -> skipped, no charge, still advances",
+      "subscription": {
+        "id": "sub_m",
+        "customer": "cus_1",
+        "currency": "usd",
+        "intervalSeconds": 2592000,
+        "nextDueAt": 1700000000,
+        "lines": [
+          {
+            "key": "apiCalls",
+            "metered": true,
+            "formula": "sum",
+            "usage": [{ "quantity": 4, "at": 1 }],
+            "price": { "tiersMode": "graduated", "tiers": [{ "upTo": 5, "amountDecimal": "0" }, { "upTo": "inf", "amountDecimal": "800" }] }
+          }
+        ]
+      },
+      "ticks": [{ "now": 1700000000, "gateway": [] }],
+      "expect": {
+        "idempotencyKeys": [],
+        "events": [{ "type": "skipped", "periodStart": 1700000000, "attempt": 0, "amount": 0 }],
+        "ledger": [{ "periodStart": 1700000000, "amount": 0, "status": "skipped" }],
+        "probes": [{ "now": 1702592000, "claims": true }]
+      }
+    },
+    {
+      "name": "a decline retries on the dunning schedule, then freezes past_due",
+      "subscription": {
+        "id": "sub_1",
+        "customer": "cus_1:pm_1",
+        "currency": "usd",
+        "intervalSeconds": 2592000,
+        "nextDueAt": 1700000000,
+        "lines": [{ "key": "base", "price": { "amount": 2000 }, "quantity": 1 }]
+      },
+      "options": { "retrySchedule": [86400, 259200, 432000] },
+      "ticks": [
+        { "now": 1700000000, "gateway": ["failed"] },
+        { "now": 1700086400, "gateway": [] },
+        { "now": 1700086401, "gateway": ["failed"] },
+        { "now": 1700345602, "gateway": ["failed"] },
+        { "now": 1700777603, "gateway": ["failed"] }
+      ],
+      "expect": {
+        "idempotencyKeys": [
+          "sub_1:1700000000:0",
+          "sub_1:1700000000:1",
+          "sub_1:1700000000:2",
+          "sub_1:1700000000:3"
+        ],
+        "events": [
+          { "type": "failed", "periodStart": 1700000000, "attempt": 0, "amount": 2000 },
+          { "type": "failed", "periodStart": 1700000000, "attempt": 1, "amount": 2000 },
+          { "type": "failed", "periodStart": 1700000000, "attempt": 2, "amount": 2000 },
+          { "type": "past_due", "periodStart": 1700000000, "attempt": 3, "amount": 2000 }
+        ],
+        "ledger": [{ "periodStart": 1700000000, "amount": 2000, "status": "failed" }],
+        "probes": [{ "now": 1900000000, "claims": false }]
+      }
+    },
+    {
+      "name": "a decline that recovers on retry resolves succeeded and advances",
+      "subscription": {
+        "id": "sub_1",
+        "customer": "cus_1:pm_1",
+        "currency": "usd",
+        "intervalSeconds": 2592000,
+        "nextDueAt": 1700000000,
+        "lines": [{ "key": "base", "price": { "amount": 2000 }, "quantity": 1 }]
+      },
+      "options": { "retrySchedule": [86400, 259200, 432000] },
+      "ticks": [
+        { "now": 1700000000, "gateway": ["failed"] },
+        { "now": 1700086401, "gateway": ["succeeded"] }
+      ],
+      "expect": {
+        "idempotencyKeys": ["sub_1:1700000000:0", "sub_1:1700000000:1"],
+        "events": [
+          { "type": "failed", "periodStart": 1700000000, "attempt": 0, "amount": 2000 },
+          { "type": "recovered", "periodStart": 1700000000, "attempt": 1, "amount": 2000 }
+        ],
+        "ledger": [{ "periodStart": 1700000000, "amount": 2000, "status": "succeeded" }],
+        "probes": [{ "now": 1702592000, "claims": true }]
+      }
+    },
+    {
+      "name": "catch-up claims each missed period, bounded by maxPerTick",
+      "subscription": {
+        "id": "sub_1",
+        "customer": "cus_1:pm_1",
+        "currency": "usd",
+        "intervalSeconds": 2592000,
+        "nextDueAt": 1700000000,
+        "lines": [{ "key": "base", "price": { "amount": 2000 }, "quantity": 1 }]
+      },
+      "options": { "maxPerTick": 2 },
+      "ticks": [{ "now": 1707776000, "gateway": ["succeeded", "succeeded"] }],
+      "expect": {
+        "idempotencyKeys": ["sub_1:1700000000:0", "sub_1:1702592000:0"],
+        "events": [
+          { "type": "charged", "periodStart": 1700000000, "attempt": 0, "amount": 2000 },
+          { "type": "charged", "periodStart": 1702592000, "attempt": 0, "amount": 2000 }
+        ],
+        "ledger": [
+          { "periodStart": 1700000000, "amount": 2000, "status": "succeeded" },
+          { "periodStart": 1702592000, "amount": 2000, "status": "succeeded" }
+        ],
+        "probes": [{ "now": 1707776000, "claims": true }]
+      }
+    }
+  ]
+}

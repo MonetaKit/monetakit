@@ -35,7 +35,7 @@ type Money struct {
 }
 
 type ChargeOpts struct {
-	IdempotencyKey string `json:"idempotencyKey"` // `${subscriptionID}:${periodStart}`
+	IdempotencyKey string `json:"idempotencyKey"` // `${subscription}:${periodStart}:${attempt}` (pinned by conformance/engine)
 	Description    string `json:"description,omitempty"`
 }
 
