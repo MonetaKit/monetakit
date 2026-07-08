@@ -24,7 +24,7 @@ func TestParseWebhook_realFixtures(t *testing.T) {
 	}
 	for name, wantType := range want {
 		t.Run(name, func(t *testing.T) {
-			body, err := os.ReadFile(filepath.Join("testdata/webhook-events", name+".json"))
+			body, err := os.ReadFile(filepath.Join("../../conformance/webhooks/events", name+".json"))
 			if err != nil {
 				t.Fatalf("read fixture: %v", err)
 			}

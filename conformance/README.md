@@ -13,6 +13,12 @@ certified ports held to these files.
   `payment_intent` is a decline (consumes a dunning attempt). Consumers:
   `adapters/stripe/stripe_gateway_conformance_test.go` (Go) and
   `packages/engine/test/stripe_conformance.test.ts` (TS).
+- **`webhooks/`** — Stripe event → the neutral `WebhookEvent` (type mapping,
+  customer/subscription extraction, the `pac.key` priceKey scan). `events/` holds
+  real captured events (also driving the Go replay/drift tests). Signature
+  verification stays per-language. Consumers:
+  `adapters/stripe/stripe_webhook_conformance_test.go` (Go) and
+  `packages/sdk/test/webhook_conformance.test.ts` (TS).
 - **`entitlements/`** — `check(plan, customer, feature) → CheckResult`. Consumer:
   the reference TS SDK (`@monetakit/sdk`); future generated SDKs
   (Go/Ruby/PHP/Python/…) must run these too.
