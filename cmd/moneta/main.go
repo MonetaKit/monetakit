@@ -16,6 +16,7 @@ import (
 	"github.com/monetakit/monetakit/adapterkit"
 	"github.com/monetakit/monetakit/adapters/stripe" // bundled first-class adapter
 	"github.com/monetakit/monetakit/core"
+	"github.com/monetakit/monetakit/entitlements"
 	"github.com/monetakit/monetakit/planfile"
 )
 
@@ -35,6 +36,8 @@ func main() {
 		cmdImport(os.Args[2:])
 	case "usage":
 		cmdUsage(os.Args[2:])
+	case "check":
+		cmdCheck(os.Args[2:])
 	case "drift":
 		cmdDrift(os.Args[2:])
 	case "codegen":
@@ -540,6 +543,92 @@ func cmdUsage(args []string) {
 	fmt.Printf("reported %d %s for %s via %s\n", qty, feature, customer, from)
 }
 
+// cmdCheck: evaluate an entitlement against a compiled Planfile lock — the Go
+// twin of the SDK's check(), reading the same planfile.lock.json an app ships.
+//
+//	moneta check --product pro --feature apiCalls [--usage apiCalls=120000,seats=3] [--lock planfile.lock.json] [--json]
+func cmdCheck(args []string) {
+	lock, product, feature, usageStr := "planfile.lock.json", "", "", ""
+	jsonOut := false
+	for i := 0; i < len(args); i++ {
+		next := func() string {
+			if i+1 < len(args) {
+				i++
+				return args[i]
+			}
+			return ""
+		}
+		switch args[i] {
+		case "--lock":
+			lock = next()
+		case "--product":
+			product = next()
+		case "--feature":
+			feature = next()
+		case "--usage":
+			usageStr = next()
+		case "--json":
+			jsonOut = true
+		}
+	}
+	if product == "" || feature == "" {
+		die(fmt.Errorf("check: --product and --feature are required"))
+	}
+
+	b, err := os.ReadFile(lock)
+	if err != nil {
+		die(err)
+	}
+	var ir planfile.IR
+	if err := json.Unmarshal(b, &ir); err != nil {
+		die(fmt.Errorf("parse lock %s: %w", lock, err))
+	}
+	usage, err := parseUsage(usageStr)
+	if err != nil {
+		die(err)
+	}
+
+	res := entitlements.Check(ir, entitlements.Customer{Product: product, Usage: usage}, feature)
+
+	if jsonOut {
+		out, _ := json.MarshalIndent(res, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	verdict := "denied"
+	if res.Allowed {
+		verdict = "allowed"
+	}
+	line := fmt.Sprintf("%s / %s: %s", product, feature, verdict)
+	if res.Remaining != nil {
+		line += fmt.Sprintf("  (remaining %d)", *res.Remaining)
+	}
+	if res.Reason != "" {
+		line += "  — " + res.Reason
+	}
+	fmt.Println(line)
+}
+
+// parseUsage parses "feature=qty,feature=qty" into a usage map.
+func parseUsage(s string) (map[string]int64, error) {
+	usage := map[string]int64{}
+	if strings.TrimSpace(s) == "" {
+		return usage, nil
+	}
+	for _, pair := range strings.Split(s, ",") {
+		kv := strings.SplitN(pair, "=", 2)
+		if len(kv) != 2 {
+			return nil, fmt.Errorf("bad --usage %q (want feature=qty)", pair)
+		}
+		q, err := strconv.ParseInt(strings.TrimSpace(kv[1]), 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("bad --usage qty in %q: %w", pair, err)
+		}
+		usage[strings.TrimSpace(kv[0])] = q
+	}
+	return usage, nil
+}
+
 func providerFor(name string) adapterkit.PaymentProvider {
 	switch name {
 	case "stripe":
@@ -583,6 +672,7 @@ usage:
   moneta apply     apply changes (with existing-subscriber migration semantics)
   moneta import    import an existing PSP catalog into a Planfile
   moneta usage     report a metered-usage event (--customer --feature --qty [--id])
+  moneta check     evaluate an entitlement against a lock (--product --feature [--usage] [--json])
   moneta drift     show the out-of-band catalog drift timeline (--ledger [--json])
   moneta codegen   generate TS feature/product name types (--out) for @monetakit/react`)
 }

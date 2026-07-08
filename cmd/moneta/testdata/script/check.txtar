@@ -1,0 +1,77 @@
+# moneta check evaluates an entitlement against the compiled lock (the Go twin of
+# the SDK's check(), reading the same planfile.lock.json an app ships).
+exec moneta compile Planfile
+exists planfile.lock.json
+
+# boolean feature granted
+exec moneta check --product pro --feature sso
+stdout 'pro / sso: allowed'
+
+# seat within the included quota reports what's left
+exec moneta check --product pro --feature seats --usage seats=3
+stdout 'remaining 2'
+
+# at the included amount with an overage tips into overage (still allowed)
+exec moneta check --product pro --feature seats --usage seats=5
+stdout 'into overage'
+
+# boolean feature denied
+exec moneta check --product free --feature sso
+stdout 'free / sso: denied'
+
+# meter over a hard cap (no overage) is denied
+exec moneta check --product free --feature apiCalls --usage apiCalls=1500
+stdout 'limit reached'
+
+# a feature the plan doesn't grant
+exec moneta check --product pro --feature ghost
+stdout 'not entitled'
+
+# --json emits the bare CheckResult (the SDK's shape)
+exec moneta check --product pro --feature seats --usage seats=3 --json
+stdout '"allowed": true'
+stdout '"remaining": 2'
+
+# an unknown product is reported, not crashed
+exec moneta check --product nope --feature sso
+stdout 'unknown product'
+
+# missing required flags is an error
+! exec moneta check --product pro
+stderr 'required'
+
+-- Planfile --
+feature "sso"   { type = "boolean" }
+feature "seats" { type = "seat" }
+feature "apiCalls" {
+  type        = "meter"
+  aggregation = "sum"
+  unit        = "call"
+}
+
+product "pro" {
+  name = "Pro"
+  entitlements = {
+    sso      = true
+    seats    = { included = 5, overage = 800 }
+    apiCalls = { included = 100000, overage = 1 }
+  }
+  price "monthly" {
+    amount    = 2000
+    currency  = "usd"
+    recurring = { interval = "month" }
+  }
+}
+
+product "free" {
+  name = "Free"
+  entitlements = { sso = false, seats = 1, apiCalls = 1000 }
+  price "monthly" {
+    amount    = 500
+    currency  = "usd"
+    recurring = { interval = "month" }
+  }
+}
+
+routing { usd = "stripe" }
+provider "stripe" { mode = "test" }

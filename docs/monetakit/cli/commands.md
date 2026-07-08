@@ -55,6 +55,22 @@ Report a metered-usage event to the PSP.
 moneta usage --customer cus_x --feature apiCalls --qty 5
 ```
 
+## `moneta check`
+
+Evaluate an entitlement against a compiled lock — the Go twin of the SDK's
+`check()`, reading the same `planfile.lock.json` an app ships (and held to the
+same [conformance vectors](../../../conformance/entitlements/vectors.json)).
+Supply the customer's product and current usage; `--json` emits the bare
+`CheckResult` (`allowed` / `remaining` / `reason`).
+
+```bash
+moneta check --product pro --feature seats --usage seats=5
+# pro / seats: allowed  (remaining 0)  — into overage
+
+moneta check --product pro --feature apiCalls --usage apiCalls=120000 --json
+# { "allowed": true, "remaining": 0, "reason": "into overage" }
+```
+
 ## `moneta drift`
 
 Show the out-of-band catalog-drift timeline recorded by the webhook

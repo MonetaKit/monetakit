@@ -48,6 +48,7 @@ moneta plan             # diff your Planfile against each PSP's live state (--js
 moneta apply            # sync (immutable price chains + grandfather migrations; archive, never delete)
 moneta import           # import an existing PSP catalog into a Planfile
 moneta usage --customer cus_x --feature apiCalls --qty 5   # report metered usage
+moneta check --product pro --feature seats --usage seats=5  # evaluate an entitlement against the lock (--json)
 moneta drift            # out-of-band catalog-edit timeline (from the webhook drift monitor)
 ```
 
