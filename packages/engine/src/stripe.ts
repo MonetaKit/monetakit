@@ -19,6 +19,7 @@ export function stripeGateway(apiKey: string, fetchImpl: typeof fetch = fetch): 
       cust = customer.slice(0, sep);
       pm = customer.slice(sep + 1);
     }
+    if (!cust) throw new Error(`stripe: invalid charge token "${customer}"`);
 
     // Off-session PaymentIntents need an explicit method — resolve the customer's
     // default when the token is customer-only.

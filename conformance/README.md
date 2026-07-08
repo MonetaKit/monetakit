@@ -1,10 +1,21 @@
 # Conformance vectors
 
 Language-neutral test vectors that every implementation must satisfy, so behavior
-agrees bit-for-bit across languages and adapters.
+agrees bit-for-bit across languages and adapters. Go is the reference for money
+semantics (the rater is live-verified against Stripe invoices); the TS twins are
+certified ports held to these files.
 
-- **`entitlements/`** — `check(plan, customer, feature) → CheckResult`. The reference
-  TS SDK (`@monetakit/sdk`) and every generated SDK (Go/Ruby/PHP/Python/…) run these.
+- **`rating/`** — price version + quantity (licensed) or usage+formula (metered)
+  → amount. Consumers: `rating/conformance_test.go` (Go, reference) and
+  `packages/engine/test/conformance.test.ts` (TS).
+- **`gateway/`** — off-session charge classification: canned PSP responses →
+  ChargeResult, or a thrown system fault. Only an error carrying a
+  `payment_intent` is a decline (consumes a dunning attempt). Consumers:
+  `adapters/stripe/stripe_gateway_conformance_test.go` (Go) and
+  `packages/engine/test/stripe_conformance.test.ts` (TS).
+- **`entitlements/`** — `check(plan, customer, feature) → CheckResult`. Consumer:
+  the reference TS SDK (`@monetakit/sdk`); future generated SDKs
+  (Go/Ruby/PHP/Python/…) must run these too.
 - **`adapters/`** *(planned)* — scenarios each PSP adapter must pass via the
   `adapterkit` conformance harness.
 

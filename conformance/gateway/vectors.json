@@ -1,0 +1,141 @@
+{
+  "description": "Off-session gateway charge classification (Stripe REST): canned responses by path -> the neutral ChargeResult, or error=true meaning a thrown/system fault (the scheduler's lease-retry path — must NOT consume a dunning attempt). Only an error carrying a payment_intent is a decline. Consumed by adapters/stripe (Go) and @monetakit/engine's stripeGateway (TS).",
+  "vectors": [
+    {
+      "name": "succeeded with an explicit payment method (request shape pinned)",
+      "token": "cus_1:pm_1",
+      "amount": 1250,
+      "currency": "usd",
+      "idempotencyKey": "sub_1:1700000000:0",
+      "chargeDescription": "sub_1 period 1700000000",
+      "responses": {
+        "/v1/payment_intents": { "status": 200, "body": { "id": "pi_ok", "object": "payment_intent", "status": "succeeded" } }
+      },
+      "expect": {
+        "result": { "status": "succeeded", "providerRef": "pi_ok" },
+        "chargeRequest": {
+          "amount": "1250",
+          "currency": "usd",
+          "customer": "cus_1",
+          "payment_method": "pm_1",
+          "off_session": "true",
+          "confirm": "true",
+          "description": "sub_1 period 1700000000",
+          "idempotencyKey": "sub_1:1700000000:0"
+        }
+      }
+    },
+    {
+      "name": "customer-only token resolves the default payment method",
+      "token": "cus_1",
+      "amount": 500,
+      "currency": "usd",
+      "idempotencyKey": "sub_1:1700000000:0",
+      "responses": {
+        "/v1/customers/cus_1": { "status": 200, "body": { "id": "cus_1", "invoice_settings": { "default_payment_method": "pm_default" } } },
+        "/v1/payment_intents": { "status": 200, "body": { "id": "pi_2", "status": "succeeded" } }
+      },
+      "expect": {
+        "result": { "status": "succeeded", "providerRef": "pi_2" },
+        "chargeRequest": { "customer": "cus_1", "payment_method": "pm_default" }
+      }
+    },
+    {
+      "name": "card decline (error carries the payment_intent) -> failed with providerRef",
+      "token": "cus_1:pm_1",
+      "amount": 500,
+      "currency": "usd",
+      "idempotencyKey": "k",
+      "responses": {
+        "/v1/payment_intents": { "status": 402, "body": { "error": { "type": "card_error", "code": "card_declined", "payment_intent": { "id": "pi_dead", "status": "requires_payment_method" } } } }
+      },
+      "expect": { "result": { "status": "failed", "providerRef": "pi_dead" } }
+    },
+    {
+      "name": "authentication required (off-session) -> failed with providerRef",
+      "token": "cus_1:pm_1",
+      "amount": 500,
+      "currency": "usd",
+      "idempotencyKey": "k",
+      "responses": {
+        "/v1/payment_intents": { "status": 402, "body": { "error": { "type": "card_error", "code": "authentication_required", "payment_intent": { "id": "pi_auth", "status": "requires_action" } } } }
+      },
+      "expect": { "result": { "status": "failed", "providerRef": "pi_auth" } }
+    },
+    {
+      "name": "rate limit (no payment_intent) -> system error, not a decline",
+      "token": "cus_1:pm_1",
+      "amount": 500,
+      "currency": "usd",
+      "idempotencyKey": "k",
+      "responses": {
+        "/v1/payment_intents": { "status": 429, "body": { "error": { "type": "rate_limit_error", "message": "Too many requests" } } }
+      },
+      "expect": { "error": true }
+    },
+    {
+      "name": "stripe 5xx (no payment_intent) -> system error, not a decline",
+      "token": "cus_1:pm_1",
+      "amount": 500,
+      "currency": "usd",
+      "idempotencyKey": "k",
+      "responses": {
+        "/v1/payment_intents": { "status": 500, "body": { "error": { "type": "api_error", "message": "Internal server error" } } }
+      },
+      "expect": { "error": true }
+    },
+    {
+      "name": "customer lookup fails -> system error, no charge attempted",
+      "token": "cus_gone",
+      "amount": 500,
+      "currency": "usd",
+      "idempotencyKey": "k",
+      "responses": {
+        "/v1/customers/cus_gone": { "status": 404, "body": { "error": { "type": "invalid_request_error", "message": "No such customer: 'cus_gone'" } } }
+      },
+      "expect": { "error": true, "noChargeCall": true }
+    },
+    {
+      "name": "customer without a default payment method -> system error, no charge attempted",
+      "token": "cus_nopm",
+      "amount": 500,
+      "currency": "usd",
+      "idempotencyKey": "k",
+      "responses": {
+        "/v1/customers/cus_nopm": { "status": 200, "body": { "id": "cus_nopm", "invoice_settings": {} } }
+      },
+      "expect": { "error": true, "noChargeCall": true }
+    },
+    {
+      "name": "payment intent processing -> pending",
+      "token": "cus_1:pm_1",
+      "amount": 500,
+      "currency": "usd",
+      "idempotencyKey": "k",
+      "responses": {
+        "/v1/payment_intents": { "status": 200, "body": { "id": "pi_p", "status": "processing" } }
+      },
+      "expect": { "result": { "status": "pending", "providerRef": "pi_p" } }
+    },
+    {
+      "name": "payment intent canceled -> failed",
+      "token": "cus_1:pm_1",
+      "amount": 500,
+      "currency": "usd",
+      "idempotencyKey": "k",
+      "responses": {
+        "/v1/payment_intents": { "status": 200, "body": { "id": "pi_c", "status": "canceled" } }
+      },
+      "expect": { "result": { "status": "failed", "providerRef": "pi_c" } }
+    },
+    {
+      "name": "invalid charge token (empty customer) -> system error, no API call",
+      "token": ":pm_1",
+      "amount": 500,
+      "currency": "usd",
+      "idempotencyKey": "k",
+      "responses": {},
+      "expect": { "error": true, "noChargeCall": true }
+    }
+  ]
+}
