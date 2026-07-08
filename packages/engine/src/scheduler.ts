@@ -1,4 +1,4 @@
-import { processPeriod, type Gateway } from "./engine.ts";
+import { processPeriod, type Gateway, type Line } from "./engine.ts";
 import type { Store } from "./store.ts";
 
 /** Event is a billing/dunning lifecycle notification emitted by a tick. */
@@ -58,13 +58,17 @@ export async function tick(store: Store, gw: Gateway, now: number, opt: TickOpti
     attempted++;
 
     try {
+      // The store hands lines over as stored; a bad template is a per-subscription
+      // fault (lease left, retried after expiry) — it must never stop the tick.
+      const lines = JSON.parse(claimed.lines) as Line[];
+      if (!Array.isArray(lines)) throw new Error(`bad lines: not an array`);
       const res = await processPeriod(gw, {
         subscription: claimed.subscription,
         periodStart: claimed.periodStart,
         attempt: claimed.attempts, // fresh idempotency key per dunning attempt
         customer: claimed.customer,
         currency: claimed.currency,
-        lines: claimed.lines,
+        lines,
       });
       const status = res.skipped ? "skipped" : res.charge?.status ?? "unknown";
       const charge = { amount: res.amount, status, providerRef: res.charge?.providerRef };
