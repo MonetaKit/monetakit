@@ -28,8 +28,9 @@ test-integration: ## opt-in: needs PSP test keys / Postgres
 test-e2e: ## opt-in: CLI end-to-end
 	go test -tags e2e ./...
 
-test-sdk: ## TS SDK conformance (Node type-stripping; no bun/vitest needed)
+test-sdk: ## TS SDK + engine tests (Node type-stripping; no bun/vitest needed)
 	node --experimental-strip-types --test packages/sdk/test/*.test.ts
+	node --experimental-strip-types --experimental-sqlite --test packages/engine/test/*.test.ts
 
 lint:
 	test -z "$$(gofmt -l .)" || (gofmt -l . && exit 1)

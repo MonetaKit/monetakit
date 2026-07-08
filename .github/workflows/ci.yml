@@ -30,3 +30,6 @@ jobs:
           node-version: "22"
       - name: TS SDK conformance
         run: node --experimental-strip-types --test packages/sdk/test/*.test.ts
+      # --experimental-sqlite: node:sqlite (the fake D1 in test/_fake.ts) is flagged on Node 22.
+      - name: TS engine conformance
+        run: node --experimental-strip-types --experimental-sqlite --test packages/engine/test/*.test.ts
