@@ -27,4 +27,12 @@ certified ports held to these files.
   `adapterkit` conformance harness.
 
 Vectors are plain JSON so any language can load them. Adding a behavior means adding
-a vector here first.
+a vector here first — the CI **vector-first guard** (`scripts/conformance-guard.sh`)
+fails a change that touches behavior-defining source without touching `conformance/`.
+For a pure refactor with no behavior change, escape it with `[no-conformance]` in a
+commit message (or the `no-conformance` PR label).
+
+`rating/fuzz-corpus.jsonl` is machine-generated: `make fuzz-corpus` random-samples
+price/quantity cases, rates them with the Go reference, and writes the corpus that
+both raters replay — catching rounding/tier disagreements the hand-written vectors
+don't reach.

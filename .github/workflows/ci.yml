@@ -35,3 +35,38 @@ jobs:
         run: node --experimental-strip-types --experimental-sqlite --test packages/engine/test/*.test.ts
       - name: TS planfile IR schema sync
         run: node --experimental-strip-types --test packages/planfile/test/*.test.ts
+
+  # Vector-first guard: a change to behavior-defining source must come with a
+  # conformance/ change (or an explicit [no-conformance] escape). See
+  # scripts/conformance-guard.sh.
+  conformance-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: vector-first guard
+        env:
+          EVENT: "${{ github.event_name }}"
+          BEFORE: "${{ github.event.before }}"
+          PR_BASE: "${{ github.event.pull_request.base.sha }}"
+          PR_HEAD: "${{ github.event.pull_request.head.sha }}"
+          LABELS: "${{ join(github.event.pull_request.labels.*.name, ' ') }}"
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "pull_request" ]; then
+            case " $LABELS " in *" no-conformance "*) echo "skip: no-conformance label"; exit 0 ;; esac
+            range="$PR_BASE...$PR_HEAD"
+            msgs="$(git log --format=%B "$PR_BASE..$PR_HEAD")"
+          else
+            if [ -z "${BEFORE:-}" ] || printf '%s' "$BEFORE" | grep -qE '^0+$'; then
+              range="HEAD^..HEAD"
+            else
+              range="$BEFORE..HEAD"
+            fi
+            msgs="$(git log --format=%B "$range" 2>/dev/null || git log -1 --format=%B)"
+          fi
+          if printf '%s' "$msgs" | grep -q '\[no-conformance\]'; then
+            echo "skip: [no-conformance] in a commit message"; exit 0
+          fi
+          git diff --name-only "$range" | bash scripts/conformance-guard.sh
