@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/monetakit/monetakit/adapterkit"
+	"github.com/monetakit/monetakit/adapters/promptpay"
 	"github.com/monetakit/monetakit/adapters/stripe" // bundled first-class adapter
 	"github.com/monetakit/monetakit/core"
 	"github.com/monetakit/monetakit/planfile"
@@ -544,6 +545,8 @@ func providerFor(name string) adapterkit.PaymentProvider {
 	switch name {
 	case "stripe":
 		return stripe.New()
+	case "promptpay":
+		return promptpay.New()
 	default:
 		return nil
 	}
