@@ -262,10 +262,10 @@ func negotiateCurrencies(ir planfile.IR, provider string, caps Capabilities) []s
 					continue
 				}
 				if lim.Min > 0 && int64(ver.Amount) < lim.Min {
-					problems = append(problems, fmt.Sprintf("%s/%s: %s is below %s's minimum charge of %s", key, label, planfile.FormatAmount(ver.Amount, lp.Currency), provider, planfile.FormatAmount(int(lim.Min), lp.Currency)))
+					problems = append(problems, fmt.Sprintf("%s/%s: %s is below %s's minimum charge of %s", key, label, planfile.FormatAmount(int64(ver.Amount), lp.Currency), provider, planfile.FormatAmount(lim.Min, lp.Currency)))
 				}
 				if lim.Max > 0 && int64(ver.Amount) > lim.Max {
-					problems = append(problems, fmt.Sprintf("%s/%s: %s exceeds %s's maximum charge of %s", key, label, planfile.FormatAmount(ver.Amount, lp.Currency), provider, planfile.FormatAmount(int(lim.Max), lp.Currency)))
+					problems = append(problems, fmt.Sprintf("%s/%s: %s exceeds %s's maximum charge of %s", key, label, planfile.FormatAmount(int64(ver.Amount), lp.Currency), provider, planfile.FormatAmount(lim.Max, lp.Currency)))
 				}
 			}
 		}
