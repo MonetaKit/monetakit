@@ -103,7 +103,7 @@ func (a *Adapter) Charge(token string, amount adapterkit.Money, opts adapterkit.
 	}
 
 	params := &stripesdk.PaymentIntentParams{
-		Amount:        stripesdk.Int64(int64(amount.Amount)),
+		Amount:        stripesdk.Int64(amount.Amount),
 		Currency:      stripesdk.String(amount.Currency),
 		Customer:      stripesdk.String(customer),
 		PaymentMethod: stripesdk.String(pm),

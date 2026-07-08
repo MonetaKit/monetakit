@@ -25,7 +25,7 @@ func TestGatewayConformance(t *testing.T) {
 		Vectors []struct {
 			Name              string `json:"name"`
 			Token             string `json:"token"`
-			Amount            int    `json:"amount"`
+			Amount            int64  `json:"amount"`
 			Currency          string `json:"currency"`
 			IdempotencyKey    string `json:"idempotencyKey"`
 			ChargeDescription string `json:"chargeDescription"`

@@ -85,7 +85,7 @@ func ProcessPeriod(gw Gateway, p Period) (Result, error) {
 	}
 
 	cr, err := gw.Charge(p.Customer,
-		adapterkit.Money{Amount: int(res.Amount), Currency: p.Currency},
+		adapterkit.Money{Amount: res.Amount, Currency: p.Currency},
 		adapterkit.ChargeOpts{
 			IdempotencyKey: fmt.Sprintf("%s:%d:%d", p.Subscription, p.PeriodStart, p.Attempt),
 			Description:    fmt.Sprintf("%s period %d", p.Subscription, p.PeriodStart),

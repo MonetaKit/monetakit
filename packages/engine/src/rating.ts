@@ -27,8 +27,15 @@ function parseDec(s: string): Frac {
 }
 const fracAdd = (a: Frac, b: Frac): Frac => ({ n: a.n * b.d + b.n * a.d, d: a.d * b.d });
 const fracMulInt = (a: Frac, k: bigint): Frac => ({ n: a.n * k, d: a.d });
+// Amounts are integer smallest-units. Go rates them as int64; JS `number` is exact
+// only below 2^53, so guard the boundary and throw rather than silently drift from
+// the Go rater. Below 2^53 the two agree exactly; above it TS refuses.
+function toAmount(n: bigint): number {
+  if (n > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error(`rating: amount ${n} exceeds MAX_SAFE_INTEGER`);
+  return Number(n);
+}
 // round half-up (amounts are non-negative): floor((n/d) + 1/2).
-const roundHalfUp = (a: Frac): number => Number((2n * a.n + a.d) / (2n * a.d));
+const roundHalfUp = (a: Frac): number => toAmount((2n * a.n + a.d) / (2n * a.d));
 
 function tierBound(t: Tier): { up: number; inf: boolean } {
   if (t.upTo === "inf" || t.upTo == null) return { up: 0, inf: true };
@@ -54,7 +61,7 @@ export function ratePrice(v: PriceVersion, quantity: number): Charge {
 function ratePerUnit(v: PriceVersion, q: number): Charge {
   const total = v.amountDecimal
     ? roundHalfUp(fracMulInt(parseDec(v.amountDecimal), BigInt(q)))
-    : (v.amount ?? 0) * q;
+    : toAmount(BigInt(v.amount ?? 0) * BigInt(q));
   return { amount: total, lines: [{ description: "per unit", quantity: q, amount: total }] };
 }
 

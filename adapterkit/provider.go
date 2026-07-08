@@ -30,7 +30,7 @@ type Capabilities struct {
 
 // Money is the layer-1 primitive unit.
 type Money struct {
-	Amount   int    `json:"amount"` // smallest currency unit
+	Amount   int64  `json:"amount"` // smallest currency unit (matches rating's int64)
 	Currency string `json:"currency"`
 }
 

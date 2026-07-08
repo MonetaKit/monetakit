@@ -75,7 +75,7 @@ func TestEngineConformance(t *testing.T) {
 			if gw.opts.Description != v.Expect.ChargeDescription {
 				t.Errorf("description: got %q, want %q", gw.opts.Description, v.Expect.ChargeDescription)
 			}
-			if int64(gw.money.Amount) != v.Expect.Amount || gw.money.Currency != p.Currency {
+			if gw.money.Amount != v.Expect.Amount || gw.money.Currency != p.Currency {
 				t.Errorf("charged: got %d %s, want %d %s", gw.money.Amount, gw.money.Currency, v.Expect.Amount, p.Currency)
 			}
 		})
