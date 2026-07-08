@@ -19,9 +19,10 @@ certified ports held to these files.
   verification stays per-language. Consumers:
   `adapters/stripe/stripe_webhook_conformance_test.go` (Go) and
   `packages/sdk/test/webhook_conformance.test.ts` (TS).
-- **`entitlements/`** — `check(plan, customer, feature) → CheckResult`. Consumer:
-  the reference TS SDK (`@monetakit/sdk`); future generated SDKs
-  (Go/Ruby/PHP/Python/…) must run these too.
+- **`entitlements/`** — `check(plan, customer, feature) → CheckResult` (the TS SDK
+  is the reference impl). Consumers: `packages/sdk/test/conformance.test.ts` (TS,
+  reference) and `entitlements/conformance_test.go` (Go); future generated SDKs
+  (Ruby/PHP/Python/…) must run these too.
 - **`adapters/`** *(planned)* — scenarios each PSP adapter must pass via the
   `adapterkit` conformance harness.
 

@@ -16,7 +16,7 @@ cover:
 # Per-package coverage floor for the core logic packages (not global %, so CLI
 # plumbing and stubs don't dilute the gate).
 cover-gate:
-	@bad=0; for pkg in planfile core adapterkit; do \
+	@bad=0; for pkg in planfile core adapterkit entitlements; do \
 	  go test -coverprofile=/tmp/mk-cov-$$pkg.out ./$$pkg/... >/dev/null 2>&1; \
 	  pct=$$(go tool cover -func=/tmp/mk-cov-$$pkg.out | awk '/^total:/{gsub(/%/,"",$$3); print $$3}'); \
 	  awk -v p=$$pkg -v v=$$pct 'BEGIN{ if (v+0 < 75){ printf "FAIL %-10s %5.1f%% < 75%%\n", p, v; exit 1 } printf "ok   %-10s %5.1f%%\n", p, v }' || bad=1; \

@@ -1,5 +1,5 @@
 {
-  "description": "check(plan, customer, feature) -> CheckResult. Every SDK must reproduce these.",
+  "description": "check(plan, customer, feature) -> CheckResult. Every SDK must reproduce these. remaining is asserted only when present in expect (absent = boolean/not-entitled); usage defaults to 0 for an unrecorded feature.",
   "vectors": [
     {
       "name": "boolean feature granted",
@@ -7,6 +7,41 @@
       "usage": {},
       "feature": "sso",
       "expect": { "allowed": true }
+    },
+    {
+      "name": "boolean feature denied",
+      "entitlements": { "sso": false },
+      "usage": {},
+      "feature": "sso",
+      "expect": { "allowed": false }
+    },
+    {
+      "name": "feature not in the plan",
+      "entitlements": { "sso": true },
+      "usage": {},
+      "feature": "apiCalls",
+      "expect": { "allowed": false, "reason": "not entitled" }
+    },
+    {
+      "name": "zero-usage meter has the full quota remaining",
+      "entitlements": { "apiCalls": { "included": 100 } },
+      "usage": {},
+      "feature": "apiCalls",
+      "expect": { "allowed": true, "remaining": 100 }
+    },
+    {
+      "name": "meter exactly at the included amount is at the cap (no overage)",
+      "entitlements": { "apiCalls": 1000 },
+      "usage": { "apiCalls": 1000 },
+      "feature": "apiCalls",
+      "expect": { "allowed": false, "remaining": 0, "reason": "limit reached" }
+    },
+    {
+      "name": "meter exactly at the included amount enters overage when allowed",
+      "entitlements": { "apiCalls": { "included": 1000, "overage": 1 } },
+      "usage": { "apiCalls": 1000 },
+      "feature": "apiCalls",
+      "expect": { "allowed": true, "remaining": 0, "reason": "into overage" }
     },
     {
       "name": "meter within included quota",
