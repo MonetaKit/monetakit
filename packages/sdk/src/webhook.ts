@@ -5,11 +5,16 @@
 // adapter's (conformance-checked), so every language SDK agrees.
 
 export interface WebhookEvent {
-  type: "subscribed" | "updated" | "canceled" | "payment_failed" | "ignored";
+  type: "subscribed" | "updated" | "canceled" | "payment_failed" | "paid" | "ignored";
   raw: string; // original PSP event type
   customer?: string;
   subscriptionId?: string;
   priceKey?: string; // our logical key, from the price's pac.key metadata
+  // One-time inbound payment (type "paid", push rails like PromptPay).
+  // amount is the smallest currency unit and always travels with currency.
+  paymentRef?: string;
+  amount?: number;
+  currency?: string;
 }
 
 export interface ParseOptions {
