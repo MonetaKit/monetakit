@@ -250,7 +250,9 @@ func negotiateCurrencies(ir planfile.IR, provider string, caps Capabilities) []s
 	for key, product := range ir.Products {
 		for label, lp := range product.Prices {
 			if ir.Routing[lp.Currency] != provider {
-				continue // routed elsewhere (or unrouted — the compiler's problem)
+				continue // routed elsewhere; unrouted prices bind to no provider and
+				// deploy nowhere, so no provider owns their checks (#5 tracks
+				// surfacing them at compile/plan time)
 			}
 			lim, ok := caps.Currencies[lp.Currency]
 			if !ok {

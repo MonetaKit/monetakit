@@ -46,7 +46,7 @@
         },
         "currencies": {
           "type": "object",
-          "description": "Currencies this PSP accepts (lowercase ISO 4217 keys) -> per-currency single-charge bounds in the smallest currency unit (an absent/0 side = unbounded). Absent map => no currency constraints declared.",
+          "description": "Currencies this PSP accepts (lowercase ISO 4217 keys) -> per-currency single-charge bounds in the smallest currency unit (an absent/0 side = unbounded). Absent or empty map => no currency constraints declared.",
           "propertyNames": { "pattern": "^[a-z]{3}$" },
           "additionalProperties": {
             "type": "object",
@@ -61,7 +61,7 @@
           "type": "array",
           "uniqueItems": true,
           "items": { "enum": ["pull", "push"] },
-          "description": "How money moves on this rail: pull = off-session charge of a vaulted instrument; push = payer-initiated (Charge returns pending + a next Action). Absent => undeclared."
+          "description": "How money moves on this rail: pull = off-session charge of a vaulted instrument; push = payer-initiated (Charge returns pending + a next Action). Absent or empty => undeclared."
         }
       }
     }
