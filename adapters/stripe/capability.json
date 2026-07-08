@@ -7,5 +7,8 @@
   "nativeEntitlements": true,
   "apiCreatablePlans": true,
   "tieredPricing": "full",
-  "multiPhase": true
+  "multiPhase": true,
+  "chargeModes": [
+    "pull"
+  ]
 }

@@ -61,6 +61,7 @@ func (a *Adapter) Capabilities() adapterkit.Capabilities {
 		APICreatablePlans:  true,
 		TieredPricing:      "full",
 		MultiPhase:         true,
+		ChargeModes:        []string{"pull"},
 		// Stripe requires interval x count <= 1 year.
 		MaxIntervalCount: map[planfile.Interval]int{
 			planfile.IntervalDay:   365,
