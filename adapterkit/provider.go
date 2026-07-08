@@ -128,9 +128,10 @@ type WebhookEvent struct {
 	SubscriptionID string `json:"subscriptionId,omitempty"`
 	PriceKey       string `json:"priceKey,omitempty"`
 
-	// One-time inbound payment (Type "paid", push rails like PromptPay).
-	// Amount is int64 in the smallest currency unit, matching Money — a paid
-	// amount without its currency is ambiguous, so adapters set both.
+	// One-time inbound payment — set only when Type is "paid" (push rails
+	// like PromptPay). Amount is int64 in the smallest currency unit,
+	// matching Money. Adapters MUST set PaymentRef, Amount and Currency
+	// together; consumers treat a paid event missing any of them as invalid.
 	PaymentRef string `json:"paymentRef,omitempty"`
 	Amount     int64  `json:"amount,omitempty"`
 	Currency   string `json:"currency,omitempty"`
