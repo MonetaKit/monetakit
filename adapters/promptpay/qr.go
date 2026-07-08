@@ -77,15 +77,19 @@ func QR(t ProxyType, proxy string, amount int) (string, error) {
 		poi = "12"
 	}
 	var b strings.Builder
-	b.WriteString(tlv("00", "01"))  // payload format indicator
-	b.WriteString(tlv("01", poi))   // point of initiation: 11 static / 12 dynamic
-	b.WriteString(tlv("29", mai))   // merchant account info (PromptPay)
+	b.WriteString(tlv("00", "01")) // payload format indicator
+	b.WriteString(tlv("01", poi))  // point of initiation: 11 static / 12 dynamic
+	b.WriteString(tlv("29", mai))  // merchant account info (PromptPay)
+	// Field order (58 before 53/54) matches the de-facto PromptPay generator
+	// (dtinth/promptpay-qr) that is validated against real Thai bank apps. EMVCo
+	// TLV is order-independent for parsing, but matching it byte-for-byte removes
+	// any risk with a strict reader — see conformance/adapters/promptpay.
+	b.WriteString(tlv("58", "TH"))  // country code
 	b.WriteString(tlv("53", "764")) // transaction currency THB
 	if amount > 0 {
 		b.WriteString(tlv("54", fmt.Sprintf("%d.%02d", amount/100, amount%100)))
 	}
-	b.WriteString(tlv("58", "TH")) // country code
-	b.WriteString("6304")          // CRC tag(63)+len(04); value computed over this prefix
+	b.WriteString("6304") // CRC tag(63)+len(04); value computed over this prefix
 	return b.String() + fmt.Sprintf("%04X", crc16(b.String())), nil
 }
 

@@ -20,7 +20,7 @@ func TestDynamicQRMobile(t *testing.T) {
 	}
 	// Fully-specified EMVCo prefix (everything up to and including the CRC tag+len).
 	prefix := "000201" + "010212" + "2937" + "0016A000000677010111" +
-		"01130066812345678" + "5303764" + "5406100.00" + "5802TH" + "6304"
+		"01130066812345678" + "5802TH" + "5303764" + "5406100.00" + "6304"
 	if !strings.HasPrefix(got, prefix) {
 		t.Fatalf("prefix mismatch:\n got %s\nwant %s...", got, prefix)
 	}

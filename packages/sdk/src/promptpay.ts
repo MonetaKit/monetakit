@@ -55,13 +55,16 @@ export function promptPayQR(type: ProxyType, proxy: string, amount: number): str
   const { subTag, value } = proxyField(type, proxy);
   const mai = tlv("00", APPLICATION_ID) + tlv(subTag, value);
   const poi = amount > 0 ? "12" : "11";
-  let s = tlv("00", "01") + tlv("01", poi) + tlv("29", mai) + tlv("53", "764");
+  // Field order (58 before 53/54) matches dtinth/promptpay-qr, the de-facto
+  // generator validated against real Thai bank apps; kept identical to the Go
+  // adapter and pinned by the shared conformance vectors.
+  let s = tlv("00", "01") + tlv("01", poi) + tlv("29", mai) + tlv("58", "TH") + tlv("53", "764");
   if (amount > 0) {
     const baht = Math.floor(amount / 100);
     const satang = (amount % 100).toString().padStart(2, "0");
     s += tlv("54", `${baht}.${satang}`);
   }
-  s += tlv("58", "TH") + "6304"; // country + CRC tag(63)+len(04)
+  s += "6304"; // CRC tag(63)+len(04)
   const sum = crc16(s).toString(16).toUpperCase().padStart(4, "0");
   return s + sum;
 }
