@@ -40,7 +40,10 @@ type Capabilities struct {
 }
 
 // CurrencyLimit bounds a single charge in the smallest currency unit. A zero
-// value means "unbounded on that side".
+// value means "unbounded on that side". Negative values and Min > Max are
+// invalid declarations — schema validation (minimum: 0) and the certify
+// harness's CAP-ENUM law reject them at adapter-authorship time; Negotiate
+// assumes declarations are sane and does not re-lint them per plan.
 type CurrencyLimit struct {
 	Min int64 `json:"min,omitempty"`
 	Max int64 `json:"max,omitempty"`
