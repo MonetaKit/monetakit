@@ -26,6 +26,27 @@ type Capabilities struct {
 	// count cap (e.g. Stripe {month:12, year:1} => interval x count <= 1 year).
 	// A nil/empty map means "no interval constraints declared" (checks skipped).
 	MaxIntervalCount map[planfile.Interval]int `json:"maxIntervalCount,omitempty"`
+
+	// Currencies declares the currencies this PSP accepts (lowercase ISO 4217
+	// keys) and, per currency, bounds on a single charge. Like
+	// MaxIntervalCount, a nil/empty map means "no currency constraints
+	// declared" (checks skipped).
+	Currencies map[string]CurrencyLimit `json:"currencies,omitempty"`
+
+	// ChargeModes declares how money moves on this rail: "pull" (off-session
+	// charge of a vaulted instrument) and/or "push" (payer-initiated — Charge
+	// returns pending plus a next Action). Empty means undeclared.
+	ChargeModes []string `json:"chargeModes,omitempty"`
+}
+
+// CurrencyLimit bounds a single charge in the smallest currency unit. A zero
+// value means "unbounded on that side". Negative values and Min > Max are
+// invalid declarations — schema validation (minimum: 0) and the certify
+// harness's CAP-ENUM law reject them at adapter-authorship time; Negotiate
+// assumes declarations are sane and does not re-lint them per plan.
+type CurrencyLimit struct {
+	Min int64 `json:"min,omitempty"`
+	Max int64 `json:"max,omitempty"`
 }
 
 // Money is the layer-1 primitive unit.
@@ -212,6 +233,45 @@ func Negotiate(ir planfile.IR, p PaymentProvider) []string {
 				problems = append(problems, fmt.Sprintf("%s/%s: %s doesn't support %q billing intervals", key, label, p.Name(), lp.Recurring.Interval))
 			} else if count > max {
 				problems = append(problems, fmt.Sprintf("%s/%s: %s caps %q interval_count at %d (got %d)", key, label, p.Name(), lp.Recurring.Interval, max, count))
+			}
+		}
+	}
+	problems = append(problems, negotiateCurrencies(ir, p.Name(), caps)...)
+	return problems
+}
+
+// negotiateCurrencies checks, for the prices ROUTED TO this provider, that the
+// currency is one the PSP declared and the current plain amount sits inside
+// its declared single-charge bounds. Tiered / fractional-decimal versions are
+// skipped (their charge amounts are usage-dependent), as are retained/archived
+// versions (existing subscribers were accepted under the old rules).
+func negotiateCurrencies(ir planfile.IR, provider string, caps Capabilities) []string {
+	if len(caps.Currencies) == 0 {
+		return nil // no currency constraints declared
+	}
+	var problems []string
+	for key, product := range ir.Products {
+		for label, lp := range product.Prices {
+			if ir.Routing[lp.Currency] != provider {
+				continue // routed elsewhere; unrouted prices bind to no provider and
+				// deploy nowhere, so no provider owns their checks (#5 tracks
+				// surfacing them at compile/plan time)
+			}
+			lim, ok := caps.Currencies[lp.Currency]
+			if !ok {
+				problems = append(problems, fmt.Sprintf("%s/%s: %s does not support currency %q", key, label, provider, lp.Currency))
+				continue
+			}
+			for _, ver := range lp.Versions {
+				if ver.Status != "current" || len(ver.Tiers) > 0 || ver.AmountDecimal != "" {
+					continue
+				}
+				if lim.Min > 0 && int64(ver.Amount) < lim.Min {
+					problems = append(problems, fmt.Sprintf("%s/%s: %s is below %s's minimum charge of %s", key, label, planfile.FormatAmount(int64(ver.Amount), lp.Currency), provider, planfile.FormatAmount(lim.Min, lp.Currency)))
+				}
+				if lim.Max > 0 && int64(ver.Amount) > lim.Max {
+					problems = append(problems, fmt.Sprintf("%s/%s: %s exceeds %s's maximum charge of %s", key, label, planfile.FormatAmount(int64(ver.Amount), lp.Currency), provider, planfile.FormatAmount(lim.Max, lp.Currency)))
+				}
 			}
 		}
 	}

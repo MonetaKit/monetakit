@@ -125,7 +125,7 @@ func describePrice(lp planfile.LogicalPrice) string {
 	case ver.AmountDecimal != "":
 		return fmt.Sprintf("%s %s per unit  %s%s", ver.AmountDecimal, strings.ToUpper(lp.Currency), cadence, meter)
 	default:
-		return fmt.Sprintf("%s  %s%s", planfile.FormatAmount(ver.Amount, lp.Currency), cadence, meter)
+		return fmt.Sprintf("%s  %s%s", planfile.FormatAmount(int64(ver.Amount), lp.Currency), cadence, meter)
 	}
 }
 

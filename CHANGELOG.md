@@ -9,6 +9,13 @@ compatibility anchor external adapter modules (MonetaKit/contrib) pin.
 
 ## [Unreleased]
 
+### Added
+
+- `adapterkit`: quantitative currency capabilities — `Capabilities.Currencies`
+  (per-currency single-charge bounds) and `Capabilities.ChargeModes`;
+  `Negotiate` enforces currency support and amount bounds at plan-time for
+  prices routed to the provider ([#3](https://github.com/MonetaKit/monetakit/pull/3)).
+
 ### Changed
 
 - CI runs on current action majors (checkout v7, setup-go v6, setup-node v6).
