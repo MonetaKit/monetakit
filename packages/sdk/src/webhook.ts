@@ -12,6 +12,9 @@ export interface WebhookEvent {
   priceKey?: string; // our logical key, from the price's pac.key metadata
   // One-time inbound payment (type "paid", push rails like PromptPay).
   // amount is the smallest currency unit and always travels with currency.
+  // The Go side is int64; JS numbers are exact only up to 2^53-1
+  // (Number.MAX_SAFE_INTEGER ≈ 9e15 smallest units — far beyond any real
+  // payment), so adapters must never emit a paid amount above that.
   paymentRef?: string;
   amount?: number;
   currency?: string;

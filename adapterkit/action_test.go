@@ -19,7 +19,10 @@ func TestChargeResultCarriesAction(t *testing.T) {
 		t.Errorf("json = %s", got)
 	}
 	// A card-style result omits the action.
-	b2, _ := json.Marshal(ChargeResult{Status: "succeeded", ProviderRef: "pi_1"})
+	b2, err := json.Marshal(ChargeResult{Status: "succeeded", ProviderRef: "pi_1"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got := string(b2); got != `{"status":"succeeded","providerRef":"pi_1"}` {
 		t.Errorf("omitempty broken: %s", got)
 	}
@@ -35,7 +38,10 @@ func TestWebhookEventPaid(t *testing.T) {
 		t.Errorf("json = %s", got)
 	}
 	// Subscription-style events omit the paid fields.
-	b2, _ := json.Marshal(WebhookEvent{Type: "subscribed", Raw: "customer.subscription.created", Customer: "cus_x"})
+	b2, err := json.Marshal(WebhookEvent{Type: "subscribed", Raw: "customer.subscription.created", Customer: "cus_x"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got := string(b2); got != `{"type":"subscribed","raw":"customer.subscription.created","customer":"cus_x"}` {
 		t.Errorf("omitempty broken: %s", got)
 	}
