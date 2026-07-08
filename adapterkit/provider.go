@@ -39,9 +39,18 @@ type ChargeOpts struct {
 	Description    string `json:"description,omitempty"`
 }
 
+// ChargeAction is a push PSP's next step for the payer — e.g. a PromptPay QR to
+// scan — when a charge settles asynchronously (Status "pending") instead of
+// pulling from a saved method. Card PSPs leave ChargeResult.Action nil.
+type ChargeAction struct {
+	Type  string `json:"type"`  // e.g. "promptpay_qr"
+	Value string `json:"value"` // the payload: QR string / payment URL
+}
+
 type ChargeResult struct {
-	Status      string `json:"status"` // succeeded | failed | pending (async callback)
-	ProviderRef string `json:"providerRef"`
+	Status      string        `json:"status"` // succeeded | failed | pending (async callback)
+	ProviderRef string        `json:"providerRef"`
+	Action      *ChargeAction `json:"action,omitempty"` // set by push PSPs (PromptPay QR / link)
 }
 
 type PlanChange struct {
@@ -113,11 +122,19 @@ type UsageReporter interface {
 // to update its own subscriptions table. PriceKey is our logical key (resolved
 // from the price's pac.key metadata) when the PSP includes it.
 type WebhookEvent struct {
-	Type           string `json:"type"` // subscribed | updated | canceled | payment_failed | ignored
+	Type           string `json:"type"` // subscribed | updated | canceled | payment_failed | paid | ignored
 	Raw            string `json:"raw"`  // original PSP event type
 	Customer       string `json:"customer,omitempty"`
 	SubscriptionID string `json:"subscriptionId,omitempty"`
 	PriceKey       string `json:"priceKey,omitempty"`
+
+	// One-time inbound payment — set only when Type is "paid" (push rails
+	// like PromptPay). Amount is int64 in the smallest currency unit,
+	// matching Money. Adapters MUST set PaymentRef, Amount and Currency
+	// together; consumers treat a paid event missing any of them as invalid.
+	PaymentRef string `json:"paymentRef,omitempty"`
+	Amount     int64  `json:"amount,omitempty"`
+	Currency   string `json:"currency,omitempty"`
 }
 
 // WebhookParser verifies a PSP webhook's signature and normalizes it. Optional —

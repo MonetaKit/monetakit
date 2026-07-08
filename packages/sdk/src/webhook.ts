@@ -5,11 +5,20 @@
 // adapter's (conformance-checked), so every language SDK agrees.
 
 export interface WebhookEvent {
-  type: "subscribed" | "updated" | "canceled" | "payment_failed" | "ignored";
+  type: "subscribed" | "updated" | "canceled" | "payment_failed" | "paid" | "ignored";
   raw: string; // original PSP event type
   customer?: string;
   subscriptionId?: string;
   priceKey?: string; // our logical key, from the price's pac.key metadata
+  // One-time inbound payment — set only when type is "paid" (push rails
+  // like PromptPay). Adapters MUST set paymentRef, amount and currency
+  // together; consumers treat a paid event missing any of them as invalid.
+  // The Go side is int64; JS numbers are exact only up to 2^53-1
+  // (Number.MAX_SAFE_INTEGER ≈ 9e15 smallest units — far beyond any real
+  // payment), so adapters must never emit a paid amount above that.
+  paymentRef?: string;
+  amount?: number;
+  currency?: string;
 }
 
 export interface ParseOptions {
