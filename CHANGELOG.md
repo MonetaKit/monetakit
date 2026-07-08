@@ -9,6 +9,8 @@ compatibility anchor external adapter modules (MonetaKit/contrib) pin.
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-07-08
+
 ### Added
 
 - `adapterkit`: quantitative currency capabilities — `Capabilities.Currencies`
@@ -52,5 +54,6 @@ First tagged release — the first `adapterkit` compatibility anchor.
   rating, engine, scheduler) pinning the Go and TS implementations to
   identical behavior, enforced in CI by a vector-first guard.
 
-[Unreleased]: https://github.com/MonetaKit/monetakit/compare/v0.0.1...HEAD
+[Unreleased]: https://github.com/MonetaKit/monetakit/compare/v0.0.2...HEAD
+[0.0.2]: https://github.com/MonetaKit/monetakit/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/MonetaKit/monetakit/releases/tag/v0.0.1
