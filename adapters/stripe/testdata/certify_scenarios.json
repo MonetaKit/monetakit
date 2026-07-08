@@ -1,0 +1,25 @@
+{
+  "scenarios": [
+    {
+      "id": "CHG-01",
+      "charge": { "token": "cus_1:pm_1", "amount": 1250, "currency": "usd", "idempotencyKey": "sub_1:1700000000:0", "description": "sub_1 period 1700000000" },
+      "responses": {
+        "/v1/payment_intents": { "status": 200, "body": { "id": "pi_ok", "object": "payment_intent", "status": "succeeded" } }
+      }
+    },
+    {
+      "id": "CHG-03",
+      "charge": { "token": "cus_1:pm_1", "amount": 500, "currency": "usd", "idempotencyKey": "k-decline" },
+      "responses": {
+        "/v1/payment_intents": { "status": 402, "body": { "error": { "type": "card_error", "code": "card_declined", "payment_intent": { "id": "pi_dead", "status": "requires_payment_method" } } } }
+      }
+    },
+    {
+      "id": "CHG-04",
+      "charge": { "token": "cus_1:pm_1", "amount": 500, "currency": "usd", "idempotencyKey": "k-outage" },
+      "responses": {
+        "/v1/payment_intents": { "status": 500, "body": { "error": { "type": "api_error", "message": "internal" } } }
+      }
+    }
+  ]
+}
