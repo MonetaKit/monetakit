@@ -78,7 +78,7 @@ func priceAmountHuman(ir planfile.IR, key string) string {
 			if len(ver.Tiers) > 0 || ver.AmountDecimal != "" {
 				return ""
 			}
-			return planfile.FormatAmount(ver.Amount, lp.Currency)
+			return planfile.FormatAmount(int64(ver.Amount), lp.Currency)
 		}
 	}
 	return ""
