@@ -3,6 +3,7 @@ package scheduler
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 
@@ -282,6 +283,28 @@ func TestTick_notifyChargedAndSkipped(t *testing.T) {
 	Tick(st, &fakeGW{result: adapterkit.ChargeResult{Status: "succeeded", ProviderRef: "pi_1"}}, 150, opt)
 	if got["ok"] != "charged" || got["zero"] != "skipped" {
 		t.Errorf("events: %+v", got)
+	}
+}
+
+func TestTick_notifyPanicContained(t *testing.T) {
+	st := newStore(t)
+	defer st.Close()
+	opt := Options{Notify: func(Event) { panic("boom") }}
+	must(t, st.Upsert(sub("a", 100, lines(t, seats()))))
+
+	n, err := Tick(st, &fakeGW{result: adapterkit.ChargeResult{Status: "succeeded", ProviderRef: "pi_1"}}, 150, opt)
+	if n != 1 {
+		t.Errorf("the period should still be attempted, got %d", n)
+	}
+	if err == nil || !strings.Contains(err.Error(), "notify") {
+		t.Errorf("a panicking notify should be reported, got %v", err)
+	}
+	// the period resolved durably despite the panic — nothing due on re-tick.
+	if n2, _ := Tick(st, &fakeGW{result: adapterkit.ChargeResult{Status: "succeeded"}}, 150, Options{}); n2 != 0 {
+		t.Errorf("period should have advanced despite the notify panic, got %d", n2)
+	}
+	if led, _ := st.Ledger("a"); len(led) != 1 || led[0].Status != "succeeded" {
+		t.Errorf("period should be recorded despite the notify panic: %+v", led)
 	}
 }
 

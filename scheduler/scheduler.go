@@ -28,7 +28,9 @@ type Options struct {
 	// Notify, if set, is called after each period resolves — the hook to email or
 	// downgrade on "past_due", thank a customer on "recovered", etc. It runs
 	// synchronously in the tick after the durable state change, so keep it quick
-	// (fan out to a queue/goroutine for slow work) and non-panicking.
+	// (fan out to a queue/goroutine for slow work). A panicking hook is recovered
+	// and reported in Tick's error, never crashing the tick — the period has
+	// already resolved durably.
 	Notify func(Event)
 }
 
@@ -135,8 +137,7 @@ func runOne(st store.Store, gw engine.Gateway, now int64, opt Options) (attempte
 				return true, fmt.Errorf("scheduler: %s reschedule: %w", c.Subscription, err)
 			}
 			ev.Type = "failed"
-			emit(opt, ev)
-			return true, nil
+			return true, emit(opt, ev)
 		}
 		// exhausted: record the final failure and freeze the subscription.
 		next := c.PeriodStart + c.IntervalSeconds
@@ -144,8 +145,7 @@ func runOne(st store.Store, gw engine.Gateway, now int64, opt Options) (attempte
 			return true, fmt.Errorf("scheduler: %s complete: %w", c.Subscription, err)
 		}
 		ev.Type = "past_due"
-		emit(opt, ev)
-		return true, nil
+		return true, emit(opt, ev)
 	}
 
 	// Succeeded or skipped: resolve and advance to the next period.
@@ -161,14 +161,24 @@ func runOne(st store.Store, gw engine.Gateway, now int64, opt Options) (attempte
 	default:
 		ev.Type = "charged"
 	}
-	emit(opt, ev)
-	return true, nil
+	return true, emit(opt, ev)
 }
 
-func emit(opt Options, ev Event) {
-	if opt.Notify != nil {
-		opt.Notify(ev)
+// emit runs the Notify hook after a resolution. A panicking hook is recovered and
+// returned (the period has already resolved durably), so a buggy notification can
+// never crash the tick or the daemon — matching the TS engine, which logs a
+// thrown notify to TickResult.errors.
+func emit(opt Options, ev Event) (err error) {
+	if opt.Notify == nil {
+		return nil
 	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("scheduler: %s notify %s: %v", ev.Subscription, ev.Type, r)
+		}
+	}()
+	opt.Notify(ev)
+	return nil
 }
 
 func outcome(res engine.Result) string {
