@@ -40,7 +40,7 @@ export const DEFAULT_RETRY_SCHEDULE = [86400, 259200, 432000];
  * others; a store error stops the tick. A Cloudflare Worker calls this from scheduled(). */
 export async function tick(store: Store, gw: Gateway, now: number, opt: TickOptions = {}): Promise<TickResult> {
   const lease = opt.leaseSeconds ?? 300;
-  const worker = opt.worker ?? "monetakit-worker";
+  const worker = opt.worker ?? "monetakit-worker"; // names the runtime (Go defaults to "planfiled"); informational — the claim keys on lease_until, not the owner
   const max = opt.maxPerTick ?? 1000;
   const retrySchedule = opt.retrySchedule ?? DEFAULT_RETRY_SCHEDULE;
   const errors: string[] = [];
@@ -70,7 +70,9 @@ export async function tick(store: Store, gw: Gateway, now: number, opt: TickOpti
         currency: claimed.currency,
         lines,
       });
-      const status = res.skipped ? "skipped" : res.charge?.status ?? "unknown";
+      // `||` (not `??`) so an empty gateway status normalizes to "unknown" too,
+      // matching the Go scheduler's outcome().
+      const status = res.skipped ? "skipped" : res.charge?.status || "unknown";
       const charge = { amount: res.amount, status, providerRef: res.charge?.providerRef };
       const base = {
         subscription: claimed.subscription,

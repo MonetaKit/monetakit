@@ -49,6 +49,24 @@
       }
     },
     {
+      "name": "an empty gateway status normalizes to 'unknown' in the ledger",
+      "subscription": {
+        "id": "sub_1",
+        "customer": "cus_1:pm_1",
+        "currency": "usd",
+        "intervalSeconds": 2592000,
+        "nextDueAt": 1700000000,
+        "lines": [{ "key": "base", "price": { "amount": 2000 }, "quantity": 1 }]
+      },
+      "ticks": [{ "now": 1700000000, "gateway": [""] }],
+      "expect": {
+        "idempotencyKeys": ["sub_1:1700000000:0"],
+        "events": [{ "type": "charged", "periodStart": 1700000000, "attempt": 0, "amount": 2000 }],
+        "ledger": [{ "periodStart": 1700000000, "amount": 2000, "status": "unknown" }],
+        "probes": [{ "now": 1702592000, "claims": true }]
+      }
+    },
+    {
       "name": "a decline retries on the dunning schedule, then freezes past_due",
       "subscription": {
         "id": "sub_1",

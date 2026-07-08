@@ -66,6 +66,18 @@ func RunConformance(t *testing.T, newStore func() Store) {
 		}
 	})
 
+	t.Run("an absent provider_ref round-trips as empty (stored NULL)", func(t *testing.T) {
+		s := newStore()
+		defer s.Close()
+		must(t, s.Upsert(sub("a", 100)))
+		// a skipped period: zero amount, no charge reference.
+		must(t, s.Complete("a", 100, Charge{Amount: 0, Status: "skipped"}, 200, 150, "active"))
+		led, _ := s.Ledger("a")
+		if len(led) != 1 || led[0].ProviderRef != "" {
+			t.Errorf("absent provider_ref should read back empty: %+v", led)
+		}
+	})
+
 	t.Run("ledger is idempotent per period", func(t *testing.T) {
 		s := newStore()
 		defer s.Close()

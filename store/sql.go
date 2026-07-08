@@ -23,6 +23,17 @@ type sqlStore struct {
 
 func (s *sqlStore) Close() error { return s.db.Close() }
 
+// nullIfEmpty maps an absent optional string to SQL NULL. An absent provider_ref
+// (a skipped period, or a failure before a PaymentIntent existed) is stored as
+// NULL rather than an empty string, matching the TS engine, so `provider_ref IS
+// NULL` is a reliable "no charge reference" filter across both writers.
+func nullIfEmpty(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
 func (s *sqlStore) Upsert(sub Subscription) error {
 	if sub.Status == "" {
 		sub.Status = "active"
@@ -47,7 +58,7 @@ func (s *sqlStore) Complete(sub string, periodStart int64, ch Charge, nextDueAt,
 		INSERT INTO ledger (subscription, period_start, amount, status, provider_ref, charged_at)
 		VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT (subscription, period_start) DO NOTHING`),
-		sub, periodStart, ch.Amount, ch.Status, ch.ProviderRef, chargedAt); err != nil {
+		sub, periodStart, ch.Amount, ch.Status, nullIfEmpty(ch.ProviderRef), chargedAt); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(s.rebind(`

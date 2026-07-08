@@ -25,7 +25,8 @@ for (const sc of scenarios) {
     const gw = async (opts: any) => {
       keys.push(opts.idempotencyKey);
       const out = outcomes.shift();
-      assert.ok(out, `unscripted gateway call (key ${opts.idempotencyKey})`);
+      // notEqual undefined (not assert.ok): "" is a valid scripted status.
+      assert.notEqual(out, undefined, `unscripted gateway call (key ${opts.idempotencyKey})`);
       return { status: out, providerRef: "pi_x" };
     };
 

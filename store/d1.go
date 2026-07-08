@@ -153,7 +153,7 @@ func (s *d1Store) Complete(sub string, periodStart int64, ch Charge, nextDueAt, 
 		INSERT INTO ledger (subscription, period_start, amount, status, provider_ref, charged_at)
 		VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT (subscription, period_start) DO NOTHING`,
-		sub, periodStart, ch.Amount, ch.Status, ch.ProviderRef, chargedAt); err != nil {
+		sub, periodStart, ch.Amount, ch.Status, nullIfEmpty(ch.ProviderRef), chargedAt); err != nil {
 		return err
 	}
 	_, err := s.query(`

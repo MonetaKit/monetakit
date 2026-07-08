@@ -60,7 +60,9 @@ func (o Options) withDefaults() Options {
 		o.LeaseSeconds = 300
 	}
 	if o.Worker == "" {
-		o.Worker = "planfiled"
+		o.Worker = "planfiled" // the default deliberately names the runtime (the TS
+		// engine defaults to "monetakit-worker") so a lease's owner shows which one
+		// claimed it; the claim itself keys on lease_until, never the owner string.
 	}
 	if o.MaxPerTick <= 0 {
 		o.MaxPerTick = 1000
