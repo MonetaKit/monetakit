@@ -57,4 +57,7 @@ func TestProxyValidation(t *testing.T) {
 	if _, err := QR(ProxyMobile, "0812345678", -1); err == nil {
 		t.Error("expected error for negative amount")
 	}
+	if _, err := QR(ProxyMobile, "1234567890", 100); err == nil {
+		t.Error("expected error for 10-digit mobile not starting with 0")
+	}
 }

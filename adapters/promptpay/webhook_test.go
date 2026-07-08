@@ -39,3 +39,21 @@ func TestParseWebhookMalformed(t *testing.T) {
 func TestImplementsWebhookParser(t *testing.T) {
 	var _ adapterkit.WebhookParser = New()
 }
+
+func TestParseWebhookRejectsSuppliedSecret(t *testing.T) {
+	payload := []byte(`{"event":"charge.complete","id":"pp_abc123","status":"successful","amount":10000,"currency":"thb","customer":"cus_x"}`)
+	if _, err := New().ParseWebhook(payload, "sig", "whsec_x"); err == nil {
+		t.Error("expected fail-closed error when a signature/secret is supplied but verification is unimplemented")
+	}
+}
+
+func TestParseWebhookNonTHBIgnored(t *testing.T) {
+	payload := []byte(`{"event":"charge.complete","id":"pp_x","status":"successful","amount":10000,"currency":"usd","customer":"cus_x"}`)
+	ev, err := New().ParseWebhook(payload, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ev.Type != "ignored" {
+		t.Errorf("non-THB paid event should be ignored, got %q", ev.Type)
+	}
+}

@@ -55,6 +55,15 @@ func (a *Adapter) Capabilities() adapterkit.Capabilities {
 // in Action; a later "paid" webhook (ParseWebhook) confirms settlement. token
 // is the caller's customer reference — recorded via the deterministic ref, not
 // pulled (PromptPay has nothing to pull).
+//
+// The returned ProviderRef is derived from the idempotency key and is
+// INDEPENDENT of the acquirer's webhook PaymentRef — do not assume they are
+// equal until the acquirer-wiring slice threads a shared merchant reference.
+// When IdempotencyKey is empty, the ref is derived from token|amount|currency,
+// so two identical one-time charges to the same customer collapse to the same
+// ref. This is a push provider: although it structurally satisfies
+// engine.Gateway, it must NOT be used as an off-session engine.Gateway — a
+// "pending" QR charge is not a settled pull.
 func (a *Adapter) Charge(token string, amount adapterkit.Money, opts adapterkit.ChargeOpts) (adapterkit.ChargeResult, error) {
 	if amount.Currency != "thb" {
 		return adapterkit.ChargeResult{}, fmt.Errorf("promptpay: only thb supported, got %q", amount.Currency)

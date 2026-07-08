@@ -42,6 +42,9 @@ func proxyField(t ProxyType, v string) (subTag, value string, err error) {
 		if len(d) != 10 {
 			return "", "", fmt.Errorf("promptpay: mobile must be 10 digits, got %q", v)
 		}
+		if d[0] != '0' {
+			return "", "", fmt.Errorf("promptpay: mobile must start with 0, got %q", v)
+		}
 		return "01", "0066" + d[1:], nil // 0066 + last 9 digits = 13 chars
 	case ProxyNationalID:
 		if len(d) != 13 {
