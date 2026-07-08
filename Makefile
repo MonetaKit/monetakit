@@ -1,4 +1,4 @@
-.PHONY: build test test-race cover cover-gate test-integration test-e2e lint fmt sync-schema tidy
+.PHONY: build test test-race cover cover-gate test-integration test-e2e lint fmt sync-schema fuzz-corpus tidy
 
 build: ## compile the Go spine
 	go build ./...
@@ -43,6 +43,12 @@ fmt:
 # Copy the canonical schema into packages that embed it (enforced by TestSchemaInSync).
 sync-schema:
 	cp schema/ir.schema.json planfile/ir.schema.json
+
+# Regenerate the rating cross-fuzz corpus from the Go reference rater. Both raters
+# replay it (rating/fuzz_test.go, packages/engine/test/fuzz.test.ts); rerun this
+# after any intentional rating change, then commit the updated corpus.
+fuzz-corpus:
+	go run ./conformance/rating/fuzzgen
 
 tidy:
 	go mod tidy
