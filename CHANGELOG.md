@@ -15,6 +15,10 @@ compatibility anchor external adapter modules (MonetaKit/contrib) pin.
   (per-currency single-charge bounds) and `Capabilities.ChargeModes`;
   `Negotiate` enforces currency support and amount bounds at plan-time for
   prices routed to the provider ([#3](https://github.com/MonetaKit/monetakit/pull/3)).
+- `adapterkit/certify`: capability-driven adapter certification harness —
+  laws + a named scenario catalog (SCENARIOS.md) derived from the declared
+  capabilities; Stripe adopts it and declares `chargeModes: ["pull"]`
+  ([#4](https://github.com/MonetaKit/monetakit/pull/4)).
 
 ### Changed
 
