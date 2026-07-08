@@ -2,8 +2,12 @@ import type { Gateway } from "./engine.ts";
 
 // stripeGateway charges a saved payment method off-session via the Stripe REST API
 // (fetch) — the edge-native twin of the Go adapter's Charge. token is "customer"
-// (charge the default payment method) or "customer:paymentMethod". A decline /
-// authentication-required is reported as status "failed", not thrown.
+// (charge the default payment method) or "customer:paymentMethod". Only a decline /
+// authentication-required is reported as status "failed" (a business outcome the
+// scheduler answers with dunning); every other failure — bad API key, rate limit,
+// Stripe 5xx, a failed customer lookup, a missing default payment method — is
+// thrown, so the scheduler treats it as a system fault (lease retry) instead of
+// consuming a dunning attempt. Mirrors the Go adapter's Charge error classification.
 export function stripeGateway(apiKey: string, fetchImpl: typeof fetch = fetch): Gateway {
   const auth = { Authorization: `Bearer ${apiKey}` };
 
@@ -15,14 +19,16 @@ export function stripeGateway(apiKey: string, fetchImpl: typeof fetch = fetch): 
       cust = customer.slice(0, sep);
       pm = customer.slice(sep + 1);
     }
+    if (!cust) throw new Error(`stripe: invalid charge token "${customer}"`);
 
     // Off-session PaymentIntents need an explicit method — resolve the customer's
     // default when the token is customer-only.
     if (!pm) {
       const cres = await fetchImpl(`https://api.stripe.com/v1/customers/${cust}`, { headers: auth });
       const c: any = await cres.json();
+      if (!cres.ok) throw new Error(`stripe: get customer ${cust}: ${c?.error?.message ?? `HTTP ${cres.status}`}`);
       pm = c?.invoice_settings?.default_payment_method ?? "";
-      if (!pm) return { status: "failed" };
+      if (!pm) throw new Error(`stripe: customer ${cust} has no default payment method (use "customer:paymentMethod")`);
     }
 
     const body = new URLSearchParams({
@@ -43,8 +49,12 @@ export function stripeGateway(apiKey: string, fetchImpl: typeof fetch = fetch): 
     const pi: any = await res.json();
 
     if (!res.ok) {
-      // Stripe attaches the PaymentIntent to a decline / authentication error.
-      return { status: "failed", providerRef: pi?.error?.payment_intent?.id };
+      // A decline / authentication-required is a business outcome, not a transport
+      // error — Stripe attaches the PaymentIntent to it. Anything without one
+      // (401/429/5xx/invalid params) must not burn a dunning attempt: throw.
+      const intent = pi?.error?.payment_intent;
+      if (intent) return { status: "failed", providerRef: intent.id };
+      throw new Error(`stripe: payment_intent: ${pi?.error?.message ?? `HTTP ${res.status}`}`);
     }
     return { status: chargeStatus(pi.status), providerRef: pi.id };
   };

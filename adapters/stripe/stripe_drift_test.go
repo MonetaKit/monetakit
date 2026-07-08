@@ -42,7 +42,7 @@ func TestDetectDrift(t *testing.T) {
 	}
 
 	// A REAL product.updated (no pac.* metadata) is not ours -> unmanaged.
-	body, err := os.ReadFile("testdata/webhook-events/product.updated.json")
+	body, err := os.ReadFile("../../conformance/webhooks/events/product.updated.json")
 	if err != nil {
 		t.Fatal(err)
 	}

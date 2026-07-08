@@ -1,83 +1,106 @@
 /**
- * Canonical IR — the deterministic structure the compiler produces after evaluating planfile.ts.
+ * Canonical IR — the TypeScript mirror of schema/ir.schema.json (the compiled
+ * Planfile, planfile.lock.json). The Go compiler emits it; JS consumers (SDK,
+ * codegen, dashboards, LLMs) generate and read it. See examples/planfile.lock.json
+ * for an instance.
  *
- * This is what plan/apply actually operates on, and also the target that an LLM / dashboard
- * should generate against (constrainable by JSON Schema). See examples/planfile.lock.json for an instance.
- *
- * Differences from the authoring layer (src/authoring/define-plan.ts):
- *  - Syntactic sugar is expanded (single-phase billing -> full phases)
- *  - Every entity has a stable logical key and content hash
- *  - Logical prices are expanded into a version chain (priceVersions)
- *  - Records the mapping from logical -> N-provider object IDs (fan-out across multiple providers)
+ * Hand-maintained: test/schema_sync.test.ts holds this file to the schema
+ * (every schema property and enum value must appear here, and vice versa), the
+ * same discipline as Go's planfile/schema_sync_test.go.
  */
 
 export interface IR {
   version: 1;
+  /** featureKey -> feature */
   features: Record<string, IRFeature>;
-  plans: Record<string, IRPlan>;
-  routing: Record<string /* region */, string /* provider */>;
+  /** productKey -> product */
+  products: Record<string, IRProduct>;
+  /** currency -> provider name (one catalog fanned out to multiple PSPs) */
+  routing: Record<string, string>;
   providers: Record<string, IRProvider>;
 }
 
 export interface IRFeature {
-  key: string; // e.g. "feature:apiCalls"
-  hash: string; // sha256(content)
+  key: string; // "feature:<name>"
+  hash: IRHash;
   type: "boolean" | "seat" | "meter";
-  aggregation?: "sum" | "max" | "last";
-  unit?: string;
+  aggregation?: "sum" | "count" | "last"; // required for meter
+  unit?: string; // required for meter
 }
 
-export interface IRPlan {
-  key: string; // e.g. "plan:pro"
-  hash: string;
+export interface IRProduct {
+  key: string; // "product:<name>"
+  hash: IRHash;
   displayName: string;
   status: "active" | "archived" | "deprecated";
+  /** who runs recurring billing: our engine (self) or the PSP (provider) */
   managedBy: "self" | "provider";
-  entitlements: Record<string, unknown>;
-  billing: IRBillingCycle;
-  /** region -> logical price (each containing a version chain) */
+  entitlements: Record<string, IREntitlement>;
+  /** price label -> logical price (each with its own currency and billing mode) */
   prices: Record<string, IRLogicalPrice>;
 }
 
-export interface IRBillingCycle {
-  usageType: "licensed" | "metered";
-  anchor: "signup" | "first_of_month";
-  proration: "create_prorations" | "none";
-  phases: Array<
-    | { kind: "trial"; duration: IRDuration; amount: 0 }
-    | {
-        kind: "recurring";
-        every: IRDuration;
-        amount: number;
-        timing: "advance" | "arrears";
-        cycles: number | "infinite";
-      }
-  >;
+/** boolean feature -> bool; seat/meter -> included quota or {included, overage}. */
+export type IREntitlement =
+  | boolean
+  | number
+  | { included: number; overage?: IROverage };
+
+/** Per-extra-unit amount (smallest currency unit), or tiered. */
+export type IROverage =
+  | number
+  | { tiers: IRTier[]; basis?: "overage_units" | "total_usage" };
+
+export interface IRTier {
+  upTo: number | "inf";
+  amount: number;
 }
 
-export interface IRDuration {
-  count: number;
-  unit: "day" | "week" | "month" | "year";
-}
-
-/** Logical price: the price for one region, expanded into an immutable version chain. */
+/** Logical price: one currency + billing mode, expanded into an immutable version chain. */
 export interface IRLogicalPrice {
-  key: string; // e.g. "plan:pro:price:US"
-  currency: string;
+  key: string; // "product:<p>:price:<label>"
+  currency: string; // lowercase ISO 4217
   taxInclusive: boolean;
+  /** present => subscription price; absent => one-time price */
+  recurring?: IRRecurring;
+  /** immutable version chain (= change history) */
   versions: IRPriceVersion[];
+}
+
+export interface IRRecurring {
+  interval: "day" | "week" | "month" | "year";
+  count?: number; // defaults to 1
+  usageType?: "licensed" | "metered"; // omitted => licensed
+  meter?: string; // meter/feature reference; required for metered prices
+}
+
+export interface IRPriceTier {
+  upTo: number | "inf";
+  amountDecimal?: string;
+  flatAmount?: number;
 }
 
 export interface IRPriceVersion {
   v: number;
-  amount: number;
-  hash: string;
+  amount: number; // smallest currency unit (per-unit integer)
+  amountDecimal?: string; // fractional per-unit price (Stripe unit_amount_decimal)
+  tiers?: IRPriceTier[];
+  tiersMode?: "graduated" | "volume";
+  hash: IRHash;
+  /** current=new customers; retained=still referenced by active subscribers, never deleted; archived=reclaimable */
   status: "current" | "retained" | "archived";
-  /** logical -> the concrete object ID on each provider (fan-out across multiple providers). null = not yet applied. */
-  providerIds: Record<string /* provider */, string | null>;
+  /** provider name -> the concrete object on that provider */
+  providerIds: Record<string, IRProviderBinding>;
+}
+
+export interface IRProviderBinding {
+  status: "created" | "pending" | "unmanaged";
+  id: string | null; // created => string; pending/unmanaged => null
 }
 
 export interface IRProvider {
   mode: "test" | "live";
   account?: string;
 }
+
+export type IRHash = `sha256:${string}`;

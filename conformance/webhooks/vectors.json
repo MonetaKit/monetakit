@@ -1,0 +1,55 @@
+{
+  "description": "Stripe webhook normalization: a verified event -> the neutral WebhookEvent {type, raw, customer?, subscriptionId?, priceKey?}. Signature verification is per-language (stripe-go/webhook vs Web Crypto) — these vectors pin the normalization only; each consumer signs the payload itself. events/*.json are real captured events (also driving the Go replay/drift tests); inline events cover paths the captures lack (pac.key metadata, populated checkout). Consumed by adapters/stripe/stripe_webhook_conformance_test.go (Go) and packages/sdk/test/webhook_conformance.test.ts (TS).",
+  "vectors": [
+    {
+      "name": "captured checkout.session.completed (no customer on the session)",
+      "eventFile": "events/checkout.session.completed.json",
+      "expect": { "type": "subscribed", "raw": "checkout.session.completed" }
+    },
+    {
+      "name": "captured customer.subscription.created -> subscribed",
+      "eventFile": "events/customer.subscription.created.json",
+      "expect": { "type": "subscribed", "raw": "customer.subscription.created", "customer": "cus_Uo9lzEnP42RHlJ", "subscriptionId": "sub_1ToXRvDDjyb9rlv87t4outyz" }
+    },
+    {
+      "name": "captured customer.subscription.updated -> updated",
+      "eventFile": "events/customer.subscription.updated.json",
+      "expect": { "type": "updated", "raw": "customer.subscription.updated", "customer": "cus_Uo9l9sAwveIlFe", "subscriptionId": "sub_1ToXRlDDjyb9rlv88uhfyVGr" }
+    },
+    {
+      "name": "captured customer.subscription.deleted -> canceled",
+      "eventFile": "events/customer.subscription.deleted.json",
+      "expect": { "type": "canceled", "raw": "customer.subscription.deleted", "customer": "cus_Uo9lzEnP42RHlJ", "subscriptionId": "sub_1ToXRvDDjyb9rlv87t4outyz" }
+    },
+    {
+      "name": "captured invoice.payment_failed -> payment_failed",
+      "eventFile": "events/invoice.payment_failed.json",
+      "expect": { "type": "payment_failed", "raw": "invoice.payment_failed", "customer": "cus_Uo9loEjR8kYfpb" }
+    },
+    {
+      "name": "captured price.updated -> ignored",
+      "eventFile": "events/price.updated.json",
+      "expect": { "type": "ignored", "raw": "price.updated" }
+    },
+    {
+      "name": "captured product.updated -> ignored",
+      "eventFile": "events/product.updated.json",
+      "expect": { "type": "ignored", "raw": "product.updated" }
+    },
+    {
+      "name": "checkout.session.completed carries customer + subscription",
+      "event": { "id": "evt_c1", "object": "event", "type": "checkout.session.completed", "data": { "object": { "id": "cs_1", "object": "checkout.session", "customer": "cus_1", "subscription": "sub_1" } } },
+      "expect": { "type": "subscribed", "raw": "checkout.session.completed", "customer": "cus_1", "subscriptionId": "sub_1" }
+    },
+    {
+      "name": "subscription.updated resolves the logical priceKey from pac.key metadata",
+      "event": { "id": "evt_s1", "object": "event", "type": "customer.subscription.updated", "data": { "object": { "id": "sub_9", "object": "subscription", "customer": "cus_9", "items": { "object": "list", "data": [{ "id": "si_1", "object": "subscription_item", "price": { "id": "price_1", "object": "price", "metadata": { "pac.key": "product:pro:price:monthly" } } }] } } } },
+      "expect": { "type": "updated", "raw": "customer.subscription.updated", "customer": "cus_9", "subscriptionId": "sub_9", "priceKey": "product:pro:price:monthly" }
+    },
+    {
+      "name": "priceKey scan takes the first item that carries pac.key (not just item 0)",
+      "event": { "id": "evt_s2", "object": "event", "type": "customer.subscription.created", "data": { "object": { "id": "sub_10", "object": "subscription", "customer": "cus_10", "items": { "object": "list", "data": [{ "id": "si_1", "object": "subscription_item", "price": { "id": "price_x", "object": "price", "metadata": {} } }, { "id": "si_2", "object": "subscription_item", "price": { "id": "price_y", "object": "price", "metadata": { "pac.key": "product:pro:price:annual" } } }] } } } },
+      "expect": { "type": "subscribed", "raw": "customer.subscription.created", "customer": "cus_10", "subscriptionId": "sub_10", "priceKey": "product:pro:price:annual" }
+    }
+  ]
+}

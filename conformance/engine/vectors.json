@@ -1,0 +1,124 @@
+{
+  "description": "processPeriod: rate every line, sum, and charge off-session with the pinned idempotency key \"<subscription>:<periodStart>:<attempt>\" and description \"<subscription> period <periodStart>\". A zero total skips the charge entirely. Consumed by engine/conformance_test.go (Go) and packages/engine/test/engine_conformance.test.ts (TS).",
+  "vectors": [
+    {
+      "name": "licensed lines rate, sum, and charge with the period-scoped key",
+      "period": {
+        "subscription": "sub_1",
+        "periodStart": 1700000000,
+        "attempt": 0,
+        "customer": "cus_1:pm_1",
+        "currency": "usd",
+        "lines": [
+          { "key": "base", "price": { "amount": 2000 }, "quantity": 1 },
+          { "key": "seats", "price": { "amount": 800 }, "quantity": 5 }
+        ]
+      },
+      "expect": {
+        "amount": 6000,
+        "lines": [
+          { "key": "base", "amount": 2000 },
+          { "key": "seats", "amount": 4000 }
+        ],
+        "idempotencyKey": "sub_1:1700000000:0",
+        "chargeDescription": "sub_1 period 1700000000"
+      }
+    },
+    {
+      "name": "a dunning attempt is part of the idempotency key",
+      "period": {
+        "subscription": "sub_1",
+        "periodStart": 1700000000,
+        "attempt": 2,
+        "customer": "cus_1:pm_1",
+        "currency": "usd",
+        "lines": [{ "key": "base", "price": { "amount": 2000 }, "quantity": 1 }]
+      },
+      "expect": {
+        "amount": 2000,
+        "lines": [{ "key": "base", "amount": 2000 }],
+        "idempotencyKey": "sub_1:1700000000:2",
+        "chargeDescription": "sub_1 period 1700000000"
+      }
+    },
+    {
+      "name": "metered line aggregates usage and rates the overage tiers",
+      "period": {
+        "subscription": "sub_m",
+        "periodStart": 1700000000,
+        "attempt": 0,
+        "customer": "cus_1",
+        "currency": "usd",
+        "lines": [
+          {
+            "key": "apiCalls",
+            "metered": true,
+            "formula": "sum",
+            "usage": [{ "quantity": 3, "at": 1 }, { "quantity": 4, "at": 2 }],
+            "price": { "tiersMode": "graduated", "tiers": [{ "upTo": 5, "amountDecimal": "0" }, { "upTo": "inf", "amountDecimal": "800" }] }
+          }
+        ]
+      },
+      "expect": {
+        "amount": 1600,
+        "lines": [{ "key": "apiCalls", "amount": 1600 }],
+        "idempotencyKey": "sub_m:1700000000:0",
+        "chargeDescription": "sub_m period 1700000000"
+      }
+    },
+    {
+      "name": "usage within the included quota -> zero total, charge skipped",
+      "period": {
+        "subscription": "sub_m",
+        "periodStart": 1700000000,
+        "attempt": 0,
+        "customer": "cus_1",
+        "currency": "usd",
+        "lines": [
+          {
+            "key": "apiCalls",
+            "metered": true,
+            "formula": "sum",
+            "usage": [{ "quantity": 4, "at": 1 }],
+            "price": { "tiersMode": "graduated", "tiers": [{ "upTo": 5, "amountDecimal": "0" }, { "upTo": "inf", "amountDecimal": "800" }] }
+          }
+        ]
+      },
+      "expect": {
+        "amount": 0,
+        "lines": [{ "key": "apiCalls", "amount": 0 }],
+        "skipped": true,
+        "noChargeCall": true
+      }
+    },
+    {
+      "name": "mixed licensed + metered lines sum into one charge",
+      "period": {
+        "subscription": "sub_1",
+        "periodStart": 1700000000,
+        "attempt": 0,
+        "customer": "cus_1:pm_1",
+        "currency": "usd",
+        "lines": [
+          { "key": "base", "price": { "amount": 2000 }, "quantity": 1 },
+          {
+            "key": "apiCalls",
+            "metered": true,
+            "formula": "sum",
+            "usage": [{ "quantity": 3, "at": 1 }, { "quantity": 4, "at": 2 }],
+            "price": { "tiersMode": "graduated", "tiers": [{ "upTo": 5, "amountDecimal": "0" }, { "upTo": "inf", "amountDecimal": "800" }] }
+          }
+        ]
+      },
+      "expect": {
+        "amount": 3600,
+        "lines": [
+          { "key": "base", "amount": 2000 },
+          { "key": "apiCalls", "amount": 1600 }
+        ],
+        "idempotencyKey": "sub_1:1700000000:0",
+        "chargeDescription": "sub_1 period 1700000000"
+      }
+    }
+  ]
+}

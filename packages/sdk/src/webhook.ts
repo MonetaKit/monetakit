@@ -77,7 +77,8 @@ export function normalizeStripeEvent(event: any): WebhookEvent {
       out.type = event.type.endsWith("created") ? "subscribed" : event.type.endsWith("deleted") ? "canceled" : "updated";
       out.customer = strId(o.customer);
       out.subscriptionId = o.id;
-      out.priceKey = o.items?.data?.[0]?.price?.metadata?.["pac.key"];
+      // first item carrying pac.key, like the Go adapter — not just item 0
+      out.priceKey = (o.items?.data ?? []).map((it: any) => it?.price?.metadata?.["pac.key"]).find(Boolean);
       break;
     case "invoice.payment_failed":
       out.type = "payment_failed";

@@ -19,7 +19,10 @@ export type Claimed = {
   periodStart: number;
   customer: string;
   currency: string;
-  lines: Line[];
+  /** the billing template as stored (raw JSON) — the scheduler owns its shape and
+   * parses it there, so a corrupt template is a per-subscription fault (lease
+   * left, others still billed), never a store fault that stops the tick. */
+  lines: string;
   intervalSeconds: number;
   attempts: number; // failed charges so far this period (dunning)
 };
@@ -107,7 +110,7 @@ export function d1Store(db: D1Like): Store {
         subscription: r.id,
         customer: r.customer,
         currency: r.currency,
-        lines: JSON.parse(r.lines),
+        lines: r.lines,
         intervalSeconds: Number(r.interval_seconds),
         periodStart: Number(r.next_due_at),
         attempts: Number(r.attempts),

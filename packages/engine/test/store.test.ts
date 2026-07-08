@@ -11,7 +11,7 @@ test("d1Store: claim due, complete advances + writes ledger, idempotent", async 
   assert.equal(c?.subscription, "a");
   assert.equal(c?.periodStart, 100);
   assert.equal(c?.customer, "cus_a:pm");
-  assert.deepEqual(c?.lines, seatsLines);
+  assert.deepEqual(JSON.parse(c!.lines), seatsLines); // handed over raw, as stored
   assert.equal(await s.claimDue(150, 60, "w1"), null); // future not due at 150
 
   assert.equal(c?.attempts, 0);
