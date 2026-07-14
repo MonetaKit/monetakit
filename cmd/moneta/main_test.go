@@ -10,7 +10,7 @@ import (
 // TestMain lets testscript invoke this binary as `moneta` inside scripts.
 func TestMain(m *testing.M) {
 	os.Exit(testscript.RunMain(m, map[string]func() int{
-		"moneta": func() int { main(); return 0 },
+		"moneta": run,
 	}))
 }
 

@@ -11,6 +11,11 @@ compatibility anchor external adapter modules (MonetaKit/contrib) pin.
 
 ### Added
 
+- `cli`: the public distribution seam — `Run(ctx, args, opts...) error` with
+  explicit `WithProvider(name, factory)` injection; the full command tree
+  moves to `internal/cli` so loadout mains stay ~20 lines and CLI internals
+  never freeze into public API. A Planfile routing to an adapter absent from
+  the running loadout now points at moneta-full (self-healing error).
 - `docs/DISTRIBUTION.md`: the distribution decision record — one CLI in
   multiple loadouts (`moneta` / `moneta-full` / build-your-own), the minimal
   `cli` injection seam, release automation requirements, compiled-in adapter
