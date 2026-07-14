@@ -9,6 +9,13 @@ compatibility anchor external adapter modules (MonetaKit/contrib) pin.
 
 ## [Unreleased]
 
+### Added
+
+- `docs/DISTRIBUTION.md`: the distribution decision record — one CLI in
+  multiple loadouts (`moneta` / `moneta-full` / build-your-own), the minimal
+  `cli` injection seam, release automation requirements, compiled-in adapter
+  policies, tripwires, and endgame options.
+
 ## [0.0.2] - 2026-07-08
 
 ### Added
